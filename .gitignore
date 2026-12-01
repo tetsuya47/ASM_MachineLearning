@@ -1,0 +1,28 @@
+﻿# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDE and cache
+.idea/
+.vscode/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Data protection
+data/
+data/processed/
+results/
+logs/
+artifacts/
+
+# OS
+.DS_Store
+Thumbs.db
