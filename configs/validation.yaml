@@ -1,0 +1,7 @@
+{
+  "schema_version": "1.0.0",
+  "required_currency": "VND",
+  "invalid_records_policy": "quarantine_without_mutation",
+  "missing_sessions_policy": "explicit_expected_sessions_only",
+  "availability_policy": "evidence_required_never_infer"
+}

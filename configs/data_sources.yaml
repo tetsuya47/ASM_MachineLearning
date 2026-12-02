@@ -1,0 +1,171 @@
+{
+  "schema_version": "2.0.0",
+  "policy_revision": "phase_1.3",
+  "runtime_compatibility": {
+    "status": "supported_v2_legacy_v1",
+    "usage": "runtime_config",
+    "legacy_loader_schema_version": "1.0.0",
+    "reason": "The current loader supports provider registry schema 2.0.0 and preserves legacy schema 1.0.0 parsing."
+  },
+  "selection_policy": {
+    "design": "provider_adapter",
+    "problem": "daily_stock_classification",
+    "positive_label": 1,
+    "other_label": 0,
+    "target_rule": "next_close > current_close",
+    "horizon_trading_sessions": 1,
+    "universe_config": "configs/universe.yaml",
+    "required_data_type": "historical_securities_market_data",
+    "required_interval": "1d",
+    "history_target_years": {
+      "minimum": 2,
+      "maximum": 3
+    },
+    "required_exchange": null,
+    "mandatory_provider_ids": [],
+    "selected_provider_id": null,
+    "candidate_list_exhaustive": false,
+    "require_verified_capabilities": true,
+    "require_permitted_access_and_use": true,
+    "require_provenance": true,
+    "require_data_quality": true,
+    "reproducibility": "required_within_provider_permissions",
+    "synthetic_data_allowed_for_training_or_acceptance": false,
+    "asm_acceptance_requirement": "Historical securities market data from a verified and permitted provider, with sufficient coverage and provenance for the approved stock classification task."
+  },
+  "normalized_contract": {
+    "status": "runtime_schema_2.0.0_implemented_legacy_schema_1.0.0_retained",
+    "required_fields": [
+      "trading_date",
+      "symbol",
+      "instrument_type",
+      "exchange",
+      "open",
+      "high",
+      "low",
+      "close",
+      "volume",
+      "currency",
+      "source",
+      "retrieved_at",
+      "available_at",
+      "adjustment_policy",
+      "schema_version"
+    ],
+    "price_series_policy": "keep_raw_and_adjusted_separate_no_mixing_without_approved_rule"
+  },
+  "providers": [
+    {
+      "provider_id": "vietstock",
+      "provider_name": "Vietstock",
+      "provider_type": "securities_market_data_provider_candidate",
+      "role": "candidate",
+      "required_for_asm": false,
+      "availability_status": "blocked",
+      "access_status": "needs_owner_input",
+      "permission_status": "unverified",
+      "verification_status": "unverified",
+      "capabilities_verified": false,
+      "supported_instruments": null,
+      "supported_exchanges": null,
+      "supported_intervals": null,
+      "historical_coverage": null,
+      "adjustment_policy": "unknown",
+      "retrieval_timestamp": null,
+      "data_availability_evidence": null,
+      "rate_limit_information": null,
+      "integration_status": "not_started"
+    },
+    {
+      "provider_id": "vietcap",
+      "provider_name": "Vietcap",
+      "provider_type": "securities_market_data_provider_candidate",
+      "role": "candidate",
+      "required_for_asm": false,
+      "availability_status": "unverified",
+      "access_status": "unverified",
+      "permission_status": "unverified",
+      "verification_status": "unverified",
+      "capabilities_verified": false,
+      "supported_instruments": null,
+      "supported_exchanges": null,
+      "supported_intervals": null,
+      "historical_coverage": null,
+      "adjustment_policy": "unknown",
+      "retrieval_timestamp": null,
+      "data_availability_evidence": null,
+      "rate_limit_information": null,
+      "integration_status": "not_started"
+    },
+    {
+      "provider_id": "ssi_fastconnect",
+      "provider_name": "SSI FastConnect",
+      "provider_type": "securities_market_data_provider_candidate",
+      "role": "candidate",
+      "required_for_asm": false,
+      "availability_status": "unverified",
+      "access_status": "unverified",
+      "permission_status": "unverified",
+      "verification_status": "unverified",
+      "capabilities_verified": false,
+      "supported_instruments": null,
+      "supported_exchanges": null,
+      "supported_intervals": null,
+      "historical_coverage": null,
+      "adjustment_policy": "unknown",
+      "retrieval_timestamp": null,
+      "data_availability_evidence": null,
+      "rate_limit_information": null,
+      "integration_status": "not_started"
+    },
+    {
+      "provider_id": "dnse",
+      "provider_name": "DNSE OpenAPI",
+      "provider_type": "securities_market_data_api",
+      "role": "candidate",
+      "required_for_asm": false,
+      "availability_status": "unverified",
+      "access_status": "unverified",
+      "permission_status": "unverified",
+      "verification_status": "unverified",
+      "capabilities_verified": false,
+      "supported_instruments": [
+        "STOCK",
+        "INDEX"
+      ],
+      "supported_exchanges": null,
+      "supported_intervals": [
+        "1D"
+      ],
+      "historical_coverage": null,
+      "adjustment_policy": "unknown",
+      "retrieval_timestamp": null,
+      "data_availability_evidence": {
+        "scope": "Documentation describes STOCK/INDEX categories and daily 1D resolution; this does not establish actual support for ASM symbols, historical coverage, permission, exchange mapping, or adjustment policy.",
+        "documented_api_version": "2026-07-23",
+        "date_header": "X-Aux-Date",
+        "kind": "official_api_documentation",
+        "references": [
+          "https://developers.dnse.com.vn/docs/dnse/get-ohlc-history/",
+          "https://developers.dnse.com.vn/docs/guide/intro/authentication/",
+          "https://developers.dnse.com.vn/docs/guide/faq/",
+          "https://developers.dnse.com.vn/docs/guide/ratelimits/",
+          "https://developers.dnse.com.vn/docs/guide/enum/market_data/"
+        ],
+        "endpoint": "https://openapi.dnse.com.vn/price/ohlc",
+        "documented_index_aliases": {
+          "HNXUPCOMINDEX": "UPCOM",
+          "HNXINDEX": "HNX"
+        },
+        "index_alias_status": "candidate_aliases_only_not_verified_for_project_universe"
+      },
+      "rate_limit_information": {
+        "requests_per_hour": 50000,
+        "requests_per_day": 100000,
+        "evidence": "Official DNSE documentation reviewed for Phase 1.3; limits remain subject to account/terms.",
+        "evidence_url": "https://developers.dnse.com.vn/docs/guide/ratelimits/"
+      },
+      "integration_status": "integration_in_progress"
+    }
+  ]
+}

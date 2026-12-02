@@ -108,23 +108,29 @@ cấu hình, feature schema, model version và metric riêng.
 
 ## 2.3. Nguồn dữ liệu
 
--   README ASM yêu cầu xác minh nguồn Vietstock cho dữ liệu phục vụ bài
-    nộp.
--   Dữ liệu Vietcap đã xuất hiện trong các tài liệu/manifest không tự
-    động được coi là dữ liệu Vietstock.
+-   ASM Daily chấp nhận historical securities market data từ provider đã
+    xác minh và được phép, đủ coverage và provenance cho bài toán đã duyệt.
+    Không bắt buộc Vietstock hay một exchange cụ thể; không hard-code một
+    provider làm điều kiện duy nhất.
+-   Thiết kế provider-neutral dùng Provider Adapter và normalized contract.
+    Provider được liệt kê là candidate không đồng nghĩa đã được cấp quyền,
+    xác minh, hỗ trợ toàn universe hoặc tích hợp.
+-   Mỗi provider cần bằng chứng access/permission, supported instruments,
+    exchanges, intervals, historical coverage, adjustment policy,
+    retrieval/availability evidence và rate limits nếu có.
 -   Nguồn giá intraday cần có quyền truy cập phù hợp và phải xác minh
     endpoint, khung nến, độ trễ, giới hạn request, tính ổn định và điều
-    khoản sử dụng.
+    khoản sử dụng. Daily và intraday vẫn là pipeline/horizon độc lập.
 -   Nguồn tin ưu tiên RSS/API chính thức và trang tin Việt Nam cho phép
     truy cập công khai.
 -   Không vượt CAPTCHA, OTP, đăng nhập, paywall hoặc cơ chế xác minh;
     không thu thập trái điều khoản nguồn.
 
-**Lưu ý quan trọng:** tài liệu hiện có ghi nhận Vietcap Chart API với
-endpoint `POST /api/chart/OHLCChart/gap-chart` và `timeFrame: ONE_DAY`.
-Bằng chứng này chỉ xác nhận luồng daily đã được sử dụng trong tài liệu;
-chưa xác nhận API hỗ trợ nến 1m/5m. Cần kiểm tra thực tế trước khi chọn
-provider intraday.
+Phase 1.3 đã phê duyệt tích hợp DNSE OpenAPI ở chế độ controlled. DNSE là
+candidate/integration-in-progress; chưa được đánh dấu VERIFIED, permitted
+hoặc selected nếu chưa có bằng chứng quyền truy cập và coverage. Xem
+`docs/DATA_SOURCE_POLICY.md` và `docs/PHASE_1_COMPLETION_REPORT.md` cho trạng
+thái hiện hành.
 
 ## 2.4. Hiện trạng dữ liệu được nhắc đến trong tài liệu
 
@@ -1135,7 +1141,8 @@ duyệt.
 ## Phase 1 --- Data Engineering & Daily ASM Baseline
 
 -   Kiểm kê dữ liệu giá, chỉ số và provenance.
--   Làm rõ yêu cầu nguồn Vietstock của ASM.
+-   Áp dụng policy nguồn provider-neutral hiện hành; xác minh provider,
+    quyền, coverage và provenance trước khi nghiệm thu dữ liệu.
 -   Xây ingestion/validation cho dữ liệu được phép.
 -   Chuẩn hóa daily dataset.
 -   EDA, preprocessing, label definition.
@@ -1286,9 +1293,9 @@ audit và quality status.
                           chứng daily, chưa xác   quyền, latency và rate
                           nhận 1m/5m              limit
 
-  Vietstock vs Vietcap    Không đáp ứng đúng      Xác minh yêu cầu giảng
-                          nguồn ASM nếu nhầm      viên và nguồn dữ liệu
-                          provenance              
+  Provider access /      Thiếu quyền, coverage  Xác minh provider,
+  coverage               hoặc provenance          permission, symbols,
+                                                adjustment và coverage
 
   Daily vs intraday       Trộn target/horizon gây Tách pipeline, labels,
                           sai mô hình             models và metrics
@@ -1386,9 +1393,10 @@ Phân biệt daily ASM và intraday extension: - Daily target là phiên kế
 tiếp. - Intraday target/horizon phải được định nghĩa riêng. - Không trộn
 daily/intraday labels.
 
-Nguồn: - Xác minh yêu cầu Vietstock của ASM. - Không coi dữ liệu Vietcap
-là Vietstock nếu chưa xác minh. - Intraday provider phải chứng minh hỗ
-trợ 1m/5m, latency, rate limits và quyền truy cập. - News ưu tiên
+Nguồn: - ASM dùng historical securities market data từ provider được
+xác minh và cấp quyền, không hard-code Vietstock/exchange. - Không gán dữ
+liệu cho sai provider. - Intraday provider phải chứng minh hỗ trợ 1m/5m,
+latency, rate limits và quyền truy cập. - News ưu tiên
 RSS/API/public HTML được phép. - Không vượt đăng nhập, CAPTCHA, OTP,
 paywall hoặc access controls. - News phải quản lý published_at,
 first_seen_at, retrieved_at, available_at, revision, dedup và
@@ -1544,3 +1552,109 @@ Trước khi bắt đầu một thay đổi backend, agent phải:
 7. Không đụng đến `data/processed/` dưới bất kỳ hình thức nào.
 
 Kết thúc tác vụ phải báo cáo file thay đổi, quyết định kỹ thuật, kiểm thử đã chạy/chưa chạy, kết quả và rủi ro còn lại. Không tuyên bố hoàn thành nếu chưa có bằng chứng.
+
+---
+
+# 22. Owner-approved Phase 1 scope clarification — 01/12/2026
+
+Yêu cầu mới "PHASE 1 — ASM FOUNDATION & DATA CONTRACT" phê duyệt controlled
+implementation cho ASM Core. Phase 1 hiện hành hẹp hơn roadmap lịch sử ở
+mục 15: chỉ foundation, config, data contracts, provenance, provider
+interfaces, pure validation và synthetic unit/contract tests.
+
+Trong phạm vi foundation Phase 1 ban đầu, EDA, feature/label generation,
+split trên dữ liệu thật, Logistic Regression và mọi model, crawler,
+inference, Test evaluation, Intraday, News NLP, FastAPI, Dashboard, MCP và
+Registry chưa được phép triển khai. Mục 15 giữ làm lịch sử định hướng,
+không phải quyền thực thi. Phase 2 chỉ bắt đầu sau khi Owner review kết quả
+và phê duyệt phạm vi cụ thể; các mở rộng Phase 1.2/1.3 chỉ trong phạm vi
+được duyệt riêng.
+
+Quyết định ASM tại thời điểm Phase 1:
+- Classification nhị phân: 1 nếu next_close > current_close, 0 nếu giảm/đứng.
+- Horizon một phiên giao dịch kế tiếp; phiên cuối thiếu giá kế tiếp không có nhãn.
+- Giữ 10 cổ phiếu và sáu chỉ số làm market context; danh mục đa ngành
+  pending lecturer confirmation.
+- Quyết định Vietstock primary/required và Vietcap supplementary đã được
+  Project Owner thay thế ở Phase 1.2 bằng policy provider-neutral; không còn
+  ràng buộc provider/exchange đơn nhất cho ASM.
+- Giữ nguyên Test Firewall và dữ liệu lịch sử; không cài dependency.
+
+Foundation triển khai trong src/asm_ml với config, core errors và
+data/contracts, provenance, providers, validation; cấu hình tại configs,
+tests synthetic tại tests/unit và tests/contract. Không di chuyển source
+hoặc dữ liệu cũ và không tạo toàn bộ cây mục tiêu ở mục 12.
+
+Runtime foundation dùng stdlib Python 3.12. Cấu hình .yaml dùng JSON-compatible
+YAML 1.2, loader chỉ đọc bốn tên file tường minh; không parser YAML tự viết.
+Optional dependencies khai báo trong pyproject.toml, không cài trong Phase 1.
+Contracts dùng schema_version 1.0.0, availability không biết giữ là None.
+Tham khảo README.md, docs/DATA_CONTRACT.md và docs/PHASE_1_REPORT.md cho phạm
+vi đã thực hiện và kết quả kiểm thử thực tế.
+
+## 23. Owner-approved Phase 1.3 — DNSE Provider Integration
+
+Phase 1.3 phê duyệt provider-neutral loader/registry migration, versioned
+normalized contract migration khi cần, DNSE authentication/client/daily OHLCV
+adapter và synthetic unit tests. Đây là integration work riêng, không mở
+Phase 2: không EDA, features/labels, training, inference hoặc evaluation.
+
+DNSE chỉ là candidate/integration-in-progress cho đến khi quyền, điều khoản,
+symbol support, coverage 2–3 năm, adjustment policy và data quality được
+chứng minh. Không tự chọn provider hoặc đánh dấu VERIFIED/permitted từ việc
+có code adapter. API smoke test chỉ được chạy trong điều kiện credential,
+authentication review và quyền sử dụng đã xác nhận; giới hạn ban đầu là HPG,
+resolution 1D và tối đa 10 phiên. Không backfill universe hoặc ghi vào vùng dữ
+liệu hiện hữu. `data/processed/` tiếp tục bị khóa tuyệt đối.
+
+DNSE authentication theo tài liệu endpoint hiện hành dùng HMAC-SHA256,
+request-specific nonce/date và header date name đúng theo operation; không suy
+định nghĩa từ tài liệu chung nếu endpoint yêu cầu header khác. API version,
+rate-limit behavior, query/response fields và mapping phải được pin/review.
+Index symbols trong ASM universe cần mapping evidence riêng; không đổi tên
+hoặc áp currency/units của stock cho index. Bằng chứng smoke và blockers hiện
+hành được ghi ở `docs/PHASE_1_COMPLETION_REPORT.md`.
+
+---
+
+# 24. Owner-approved Phase 1 Docker runtime — 02/12/2026
+
+Docker/Compose trong Phase 1 chỉ cung cấp one-shot configuration check bằng
+`asm_ml.config.loader.load_config`. Đây không phải service API hoặc inference;
+không có database, health endpoint, Node.js, WebSocket hay broker.
+
+Image dùng Python `3.12.10-slim-bookworm`. Runtime chỉ dùng stdlib, vì vậy
+không cài thêm package dự án. Compose chạy không network, filesystem read-only,
+không mount dữ liệu và không đọc `.env`. `.dockerignore` loại `/data/` cùng
+results, logs, artifacts, credentials, tests và môi trường cục bộ khỏi build
+context. Không đưa dữ liệu lịch sử hay Test Firewall vào image.
+
+Lệnh kiểm tra được tài liệu hóa trong `README.md`: `docker compose config`,
+`docker compose build config-check` và `docker compose run --rm config-check`.
+Kết quả build/runtime thực tế cùng kết luận Phase 1 được ghi trong
+`docs/PHASE_1_COMPLETION_REPORT.md`; Docker không xác minh provider permission,
+data coverage hoặc khả năng inference.
+
+---
+
+# 25. Phase 1 closure evidence — 02/12/2026
+
+Foundation Phase 1 có bằng chứng hoàn tất cho code/config/contracts/provenance,
+provider boundary, in-memory validation, DNSE adapter/Fix A+B, 41 synthetic
+tests, PowerShell syntax và Docker Compose config/build/runtime. Owner xác nhận
+image `asm_machinelearning-config-check` và container
+`asm_machinelearning-config-check-1` chạy one-shot; `Status=exited`,
+`ExitCode=0`, error rỗng. Không có API server chạy thường trực.
+
+DNSE bounded live smoke trả HTTP 200 và 5 HPG/STOCK/1D records; các validation
+trên records nhận được đạt. Đây không phải coverage toàn universe hoặc dữ liệu
+được nghiệm thu. Registry vẫn để DNSE unselected/unverified: permission, symbol
+support, exchange mapping, lịch sử 2–3 năm, adjustment và coverage chưa được
+xác minh. Không thay acceptance gate provider-neutral.
+
+Do data readiness chưa đạt acceptance gate nguồn/dữ liệu hiện hành, overall
+`PHASE_1_FINAL_STATUS` tiếp tục là `PHASE_1_PARTIAL`, dù
+`PHASE_1_FOUNDATION_STATUS=COMPLETE`. Phase 2 chưa bắt đầu; trước khi thu thập
+dataset chính thức cần xác minh quyền, coverage/history và Owner duyệt nguồn
+cùng kế hoạch thu thập. Chi tiết trạng thái được duy trì trong
+`docs/PHASE_1_COMPLETION_REPORT.md`.

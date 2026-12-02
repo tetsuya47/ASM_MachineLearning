@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0.0",
+  "cross_sector_status": "pending_lecturer_confirmation",
+  "instruments": [
+    {"ticker": "VIC", "role": "prediction_target"},
+    {"ticker": "VHM", "role": "prediction_target"},
+    {"ticker": "VCB", "role": "prediction_target"},
+    {"ticker": "BID", "role": "prediction_target"},
+    {"ticker": "CTG", "role": "prediction_target"},
+    {"ticker": "TCB", "role": "prediction_target"},
+    {"ticker": "VPB", "role": "prediction_target"},
+    {"ticker": "MBB", "role": "prediction_target"},
+    {"ticker": "HPG", "role": "prediction_target"},
+    {"ticker": "GAS", "role": "prediction_target"},
+    {"ticker": "VNINDEX", "role": "market_context"},
+    {"ticker": "VN30", "role": "market_context"},
+    {"ticker": "VN100", "role": "market_context"},
+    {"ticker": "HNXINDEX", "role": "market_context"},
+    {"ticker": "HNX30", "role": "market_context"},
+    {"ticker": "HNXUPCOMINDEX", "role": "market_context"}
+  ]
+}

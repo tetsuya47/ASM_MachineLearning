@@ -1,0 +1,31 @@
+# Keep protected and historical data out of the Docker build context.
+/data/processed/
+/data/
+/results/
+/logs/
+/artifacts/
+
+# Do not send credentials, repository metadata, or local environments.
+.env
+.env.*
+.git/
+.venv/
+venv/
+
+# Only source and configuration are copied by the Dockerfile.
+.agents/
+.vscode/
+docs/
+scripts/
+tests/
+README*
+AGENTS.md
+PROJECT_ARCHITECTURE.md
+README_SKILLS.md
+pyproject.toml
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+dist/
+build/
+*.egg-info

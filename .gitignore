@@ -17,11 +17,11 @@ __pycache__/
 .ruff_cache/
 
 # Data protection
-data/
-data/processed/
-results/
-logs/
-artifacts/
+/data/
+/data/processed/
+/results/
+/logs/
+/artifacts/
 
 # OS
 .DS_Store

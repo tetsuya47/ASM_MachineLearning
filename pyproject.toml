@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=69,<85"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "asm-ml"
+version = "0.1.0"
+description = "Controlled ASM classification data-contract foundation"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+analysis = [
+    "pandas>=2.2,<4",
+    "numpy>=1.26,<3",
+    "scikit-learn>=1.4,<2",
+    "matplotlib>=3.8,<4",
+    "seaborn>=0.13,<1",
+]
+schema-tools = ["pydantic>=2.7,<3", "PyYAML>=6.0,<7"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["asm_ml*"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests/unit", "tests/contract"]
+pythonpath = ["src"]
+addopts = "--import-mode=importlib --capture=sys -p no:cacheprovider -p no:logging"
+norecursedirs = [
+    "data", "results", "logs", "artifacts", ".git", ".venv", "venv",
+    "notebooks", "reports",
+]
