@@ -19,6 +19,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 SCHEMA_VERSION = "1.0.0"
 PROVIDER_REGISTRY_SCHEMA_VERSION = "2.0.0"
+IMPLEMENTED_VN_MARKET_DATA_PROVIDER_IDS = frozenset({
+    "dnse_vn_market_data",
+    "vietcap_vn_market_data",
+})
 CONFIG_FILENAMES = (
     "project.yaml", "universe.yaml", "data_sources.yaml", "validation.yaml"
 )
@@ -88,6 +92,12 @@ class ProviderConfig:
     data_availability_evidence: object = None
     rate_limit_information: object = None
     integration_status: str = "not_started"
+    integration_evidence: object = None
+    permitted_use_cases: tuple[str, ...] = ()
+    permission_evidence_ref: str | None = None
+    credential_mode: str = "unknown"
+    required_environment_variables: tuple[str, ...] = ()
+    credential_configuration_evidence_ref: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -244,7 +254,11 @@ def _parse_provider_registry_v2(data_sources: Mapping[str, Any]) -> tuple[
     expected = {"policy_revision", "runtime_compatibility", "selection_policy",
                 "normalized_contract", "providers"}
     s = _document_schema(data_sources, expected, "data_sources", PROVIDER_REGISTRY_SCHEMA_VERSION)
-    _choice(s["policy_revision"], {"phase_1.2", "phase_1.3"}, "data_sources.policy_revision")
+    _choice(
+        s["policy_revision"],
+        {"phase_1.2", "phase_1.3", "phase_1.4.2_vn_market_data"},
+        "data_sources.policy_revision",
+    )
     compatibility = _mapping(s["runtime_compatibility"], "data_sources.runtime_compatibility")
     _keys(compatibility, {"status", "usage", "legacy_loader_schema_version", "reason"},
           "data_sources.runtime_compatibility")
@@ -289,9 +303,14 @@ def _parse_provider_registry_v2(data_sources: Mapping[str, Any]) -> tuple[
     _keys(years, {"minimum", "maximum"}, "data_sources.selection_policy.history_target_years")
     minimum = _integer(years["minimum"], "data_sources.selection_policy.history_target_years.minimum", 1)
     maximum = _integer(years["maximum"], "data_sources.selection_policy.history_target_years.maximum", minimum)
-    if (minimum, maximum) != (2, 3):
-        raise ConfigurationError("data_sources.selection_policy.history_target_years", "ASM history target is 2-3 years")
+    if (minimum, maximum) != (5, 5):
+        raise ConfigurationError("data_sources.selection_policy.history_target_years", "ASM history target is five years")
     selected = _nullable_text(selection["selected_provider_id"], "data_sources.selection_policy.selected_provider_id")
+    if selected is not None and selected not in IMPLEMENTED_VN_MARKET_DATA_PROVIDER_IDS:
+        raise ConfigurationError(
+            "data_sources.selection_policy.selected_provider_id",
+            "selected provider has no supported vn-market-data adapter",
+        )
     mandatory = _optional_strings(selection["mandatory_provider_ids"], "data_sources.selection_policy.mandatory_provider_ids")
     required_exchange = _nullable_text(selection["required_exchange"], "data_sources.selection_policy.required_exchange")
     for name in ("candidate_list_exhaustive", "require_verified_capabilities",
@@ -330,12 +349,15 @@ def _parse_provider_registry_v2(data_sources: Mapping[str, Any]) -> tuple[
     providers: list[ProviderConfig] = []
     provider_keys = {
         "provider_id", "provider_name", "provider_type", "role", "required_for_asm",
+        "supported_data_types",
         "availability_status", "access_status", "permission_status", "verification_status",
+        "permitted_use_cases", "permission_evidence_ref", "credential_mode",
+        "required_environment_variables", "credential_configuration_evidence_ref",
         "capabilities_verified", "supported_instruments", "supported_exchanges",
         "supported_intervals", "historical_coverage", "adjustment_policy",
         "retrieval_timestamp", "data_availability_evidence", "rate_limit_information",
     }
-    optional_provider_keys = {"integration_status"}
+    optional_provider_keys = {"integration_status", "integration_evidence"}
     for index, item in enumerate(providers_value):
         field = f"data_sources.providers[{index}]"
         provider = _mapping(item, field)
@@ -347,6 +369,7 @@ def _parse_provider_registry_v2(data_sources: Mapping[str, Any]) -> tuple[
             raise ConfigurationError(field + ".role", "provider registry v2 requires candidate role")
         for name in ("required_for_asm", "capabilities_verified"):
             _boolean(provider[name], field + "." + name)
+        supported_data_types = _strings(provider["supported_data_types"], field + ".supported_data_types")
         availability = _choice(provider["availability_status"], {"blocked", "unverified", "available", "unavailable"}, field + ".availability_status")
         access = _choice(provider["access_status"], {"needs_owner_input", "unverified", "approved", "denied"}, field + ".access_status")
         permission = _text(provider["permission_status"], field + ".permission_status")
@@ -355,6 +378,41 @@ def _parse_provider_registry_v2(data_sources: Mapping[str, Any]) -> tuple[
             raise ConfigurationError(field + ".permission_status", "unsupported permission status")
         if verification not in {"unverified", "verified"}:
             raise ConfigurationError(field + ".verification_status", "unsupported verification status")
+        permitted_use_cases = _optional_strings(
+            provider["permitted_use_cases"], field + ".permitted_use_cases"
+        )
+        permission_evidence_ref = _nullable_text(
+            provider["permission_evidence_ref"], field + ".permission_evidence_ref"
+        )
+        credential_mode = _choice(
+            provider["credential_mode"], {"none", "environment", "unknown"},
+            field + ".credential_mode",
+        )
+        required_environment_variables = _optional_strings(
+            provider["required_environment_variables"],
+            field + ".required_environment_variables",
+        )
+        credential_configuration_evidence_ref = _nullable_text(
+            provider["credential_configuration_evidence_ref"],
+            field + ".credential_configuration_evidence_ref",
+        )
+        if credential_mode == "none" and required_environment_variables:
+            raise ConfigurationError(field, "credential_mode none cannot declare environment variables")
+        if credential_mode == "environment" and (
+            not required_environment_variables or credential_configuration_evidence_ref is None
+        ):
+            raise ConfigurationError(field, "environment credentials require variable names and configuration evidence")
+        if credential_mode == "unknown" and (
+            required_environment_variables or credential_configuration_evidence_ref is not None
+        ):
+            raise ConfigurationError(field, "unknown credential mode cannot claim credential configuration")
+        if permission == "approved" and (
+            "ml_research" not in permitted_use_cases or permission_evidence_ref is None
+        ):
+            raise ConfigurationError(
+                field,
+                "approved permission requires ml_research scope and evidence reference",
+            )
         integration_status = _choice(provider.get("integration_status", "not_started"),
                                      {"not_started", "integration_in_progress", "code_implemented"},
                                      field + ".integration_status")
@@ -362,8 +420,9 @@ def _parse_provider_registry_v2(data_sources: Mapping[str, Any]) -> tuple[
         for name in ("supported_instruments", "supported_exchanges", "supported_intervals"):
             capability = provider[name]
             capabilities[name] = None if capability is None else _optional_strings(capability, field + "." + name)
-        for name in ("historical_coverage", "data_availability_evidence", "rate_limit_information"):
-            value = provider[name]
+        for name in ("historical_coverage", "data_availability_evidence", "rate_limit_information",
+                     "integration_evidence"):
+            value = provider.get(name) if name == "integration_evidence" else provider[name]
             if value is not None and not isinstance(value, (str, Mapping)):
                 raise ConfigurationError(field + "." + name, "must be an object, string or null")
         if provider["capabilities_verified"] and verification != "verified":
@@ -377,21 +436,33 @@ def _parse_provider_registry_v2(data_sources: Mapping[str, Any]) -> tuple[
             if parsed_retrieval.tzinfo is None or parsed_retrieval.utcoffset() is None:
                 raise ConfigurationError(field + ".retrieval_timestamp", "must be timezone-aware")
         if selected == provider_id and (
-            access != "approved" or permission != "approved" or verification != "verified"
-            or not provider["capabilities_verified"]
+            availability != "available" or access != "approved" or permission != "approved"
+            or verification != "verified" or not provider["capabilities_verified"]
         ):
             raise ConfigurationError(field, "selected provider must be permitted and capability-verified")
+        if selected == provider_id and policy.required_data_type not in supported_data_types:
+            raise ConfigurationError(field, "selected provider does not declare the required data type")
+        if selected == provider_id:
+            if credential_mode == "unknown" or credential_configuration_evidence_ref is None:
+                raise ConfigurationError(field, "selected provider credential configuration is unknown")
+            if not {"STOCK", "INDEX"}.issubset(set(capabilities["supported_instruments"] or ())):
+                raise ConfigurationError(field, "selected provider STOCK/INDEX capabilities are not verified")
+            if "1D" not in set(capabilities["supported_intervals"] or ()):
+                raise ConfigurationError(field, "selected provider daily interval is not verified")
         if availability == "available" and (access != "approved" or permission != "approved" or verification != "verified" or not provider["capabilities_verified"]):
             raise ConfigurationError(field, "available provider requires approved and verified metadata")
         providers.append(ProviderConfig(
             provider_id, _text(provider["provider_name"], field + ".provider_name"), None, "candidate",
-            provider["required_for_asm"], (policy.required_data_type,), availability, access,
+            provider["required_for_asm"], supported_data_types, availability, access,
             provider["capabilities_verified"], ("provider_id", "source_record_id", "retrieved_at", "adjustment_policy"),
             _text(provider["provider_type"], field + ".provider_type"), permission, verification,
             capabilities["supported_instruments"], capabilities["supported_exchanges"], capabilities["supported_intervals"],
             _freeze_config(provider["historical_coverage"]), _text(provider["adjustment_policy"], field + ".adjustment_policy"),
             retrieval_timestamp, _freeze_config(provider["data_availability_evidence"]),
             _freeze_config(provider["rate_limit_information"]), integration_status,
+            _freeze_config(provider.get("integration_evidence")),
+            permitted_use_cases, permission_evidence_ref, credential_mode,
+            required_environment_variables, credential_configuration_evidence_ref,
         ))
     ids = {item.provider_id for item in providers}
     if len(ids) != len(providers):
@@ -436,8 +507,8 @@ def parse_config_documents(
     _choice(p["storage_timezone"], {"UTC"}, "project.storage_timezone")
     minimum = _integer(p["history_min_years"], "project.history_min_years", 1)
     maximum = _integer(p["history_max_years"], "project.history_max_years", minimum)
-    if (minimum, maximum) != (2, 3):
-        raise ConfigurationError("project.history", "approved ASM history target is 2-3 years")
+    if (minimum, maximum) != (5, 5):
+        raise ConfigurationError("project.history", "approved ASM history target is five years")
     project_config = ProjectConfig(
         _text(p["name"], "project.name"), _text(p["version"], "project.version"),
         p["python_target"], p["problem_type"], p["horizon_sessions"],

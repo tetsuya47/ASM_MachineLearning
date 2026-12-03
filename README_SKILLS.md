@@ -28,6 +28,6 @@ Bộ tài liệu này bổ sung lớp vận hành cho AI coding agents. Nó khô
 
 `data/processed/` là Test Firewall. Không truy cập, đọc, liệt kê, tìm kiếm, hash, sao chép, sửa, di chuyển hoặc xóa nội dung trong thư mục này. Phase 0 chỉ cho phép audit read-only ngoài vùng bị khóa.
 
-## Phạm vi tạo
+## Phạm vi ban đầu của gói tài liệu
 
-Chỉ tạo tài liệu và hướng dẫn Skills. Không tạo backend source code, không cài dependencies, không chạy crawler/training/inference/pipeline và không thay đổi dữ liệu dự án.
+Gói tài liệu hướng dẫn này ban đầu chỉ tạo tài liệu và Skills, không bao gồm backend source code. Phase 1 sau đó được Project Owner phê duyệt riêng để tạo ASM Core foundation có phạm vi giới hạn. Xem README.md và docs/PHASE_1_REPORT.md để biết source/config cụ thể và kết quả đã thực hiện.

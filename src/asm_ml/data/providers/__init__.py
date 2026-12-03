@@ -103,7 +103,7 @@ class MarketDataProvider(ABC):
 
 __all__ = ["ProviderStatus", "DailyMarketRequest", "ProviderBatch", "MarketDataProvider"]
 
-# Keep DNSE imports explicit while preserving the small generic boundary above.
-from asm_ml.data.providers.dnse_adapter import DNSEDailyMarketProvider
+# Concrete application providers are obtained through the authorization gate.
+from asm_ml.data.providers.vn_market_data_adapter import create_vn_market_data_provider
 
-__all__.append("DNSEDailyMarketProvider")
+__all__.append("create_vn_market_data_provider")

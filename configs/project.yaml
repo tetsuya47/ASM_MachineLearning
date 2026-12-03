@@ -11,6 +11,6 @@
   "last_session_policy": "unlabeled",
   "market_timezone": "Asia/Ho_Chi_Minh",
   "storage_timezone": "UTC",
-  "history_min_years": 2,
-  "history_max_years": 3
+  "history_min_years": 5,
+  "history_max_years": 5
 }

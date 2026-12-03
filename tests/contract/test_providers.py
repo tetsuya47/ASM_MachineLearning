@@ -1,4 +1,4 @@
-"""The only provider implementation here is explicitly synthetic test code."""
+"""Provider interface and application entry contracts, using fake data only."""
 
 from datetime import date, datetime, timezone
 
@@ -8,6 +8,10 @@ from asm_ml.core.errors import ContractError, ProviderTimeoutError, ProviderUnav
 from asm_ml.data.contracts import RawMarketRecord
 from asm_ml.data.providers import DailyMarketRequest, MarketDataProvider, ProviderBatch, ProviderStatus
 from asm_ml.data.provenance import ProviderProvenance
+import asm_ml.data.providers as public_providers
+from asm_ml.config import load_config
+from asm_ml.core.errors import ProviderError
+from pathlib import Path
 
 
 class SyntheticTestProvider(MarketDataProvider):
@@ -31,6 +35,26 @@ class SyntheticTestProvider(MarketDataProvider):
             provenance,
         )
         return ProviderBatch(self.provider_id, self.status, (record,))
+
+
+def test_supported_public_application_provider_entry_is_gated():
+    assert "create_vn_market_data_provider" in public_providers.__all__
+    assert not hasattr(public_providers, "VnMarketDataDailyProvider")
+    assert not hasattr(public_providers, "DNSEDailyMarketProvider")
+    assert "_VnMarketDataDailyProvider" not in public_providers.__all__
+
+
+def test_current_config_cannot_create_an_application_provider(monkeypatch):
+    from asm_ml.data.providers import vn_market_data_adapter
+
+    def forbidden_loader(name):
+        pytest.fail("unselected config must not import a package source")
+
+    monkeypatch.setattr(vn_market_data_adapter, "_load_source", forbidden_loader)
+    config = load_config(Path(__file__).parents[2] / "configs")
+    with pytest.raises(ProviderError) as error:
+        public_providers.create_vn_market_data_provider(config)
+    assert error.value.code == "PROVIDER_NOT_SELECTED"
 
 
 def test_provider_interface_cannot_be_instantiated():

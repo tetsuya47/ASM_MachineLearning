@@ -26,7 +26,7 @@ khôi phục README/rubric gốc của giảng viên.
 - Phiên giao dịch kế tiếp không đồng nghĩa ngày lịch kế tiếp.
 - Phiên cuối chưa có giá kế tiếp phải giữ chưa gán nhãn; không gán mặc định 0.
 - Không dùng dữ liệu tương lai làm feature. Chưa tạo nhãn/feature trong Phase 1.
-- Mục tiêu lịch sử cho ASM: 2–3 năm; archive dài hơn không tự động trở thành
+- Mục tiêu lịch sử cho ASM: **5 năm**; archive dài hơn không tự động trở thành
   dataset được chấp nhận.
 
 Danh mục dự báo: **VIC, VHM, VCB, BID, CTG, TCB, VPB, MBB, HPG, GAS**.
@@ -40,13 +40,13 @@ danh sách trong tài liệu chỉ giải thích cấu hình đã được Owner
 
 ## Nguồn dữ liệu
 
-ASM không hard-code Vietstock, Vietcap, SSI FastConnect hoặc một exchange cụ thể. Nguồn hợp lệ là historical securities market data thực từ provider đã xác minh và được phép, đủ coverage và provenance cho bài toán classification đã duyệt. DNSE adapter đã có; một smoke test đã xác thực API và kiểm tra 5 record HPG/STOCK/1D thành công. DNSE chưa được chọn; quyền sử dụng, symbol support, exchange mapping và coverage vẫn chưa xác minh. Smoke test không phải dataset ASM được nghiệm thu.
+ASM không hard-code Vietstock, Vietcap, SSI FastConnect hoặc một exchange cụ thể. Nguồn hợp lệ là historical securities market data thực từ provider đã xác minh và được phép, đủ coverage và provenance cho bài toán classification đã duyệt. Ngoài DNSE OpenAPI adapter, optional dependency `vn-market-data` v0.4.1 có adapter trực tiếp chọn riêng DNSE/Vietcap; nguồn này chưa được kiểm tra live. Quyền sử dụng, symbol support, exchange mapping, adjustment và coverage 5 năm vẫn chưa xác minh. Smoke test HPG trước đây không phải dataset ASM được nghiệm thu.
 
-`configs/data_sources.yaml` là provider registry schema 2.0.0 cho Phase 1.3. Loader hỗ trợ registry v2 và giữ backward compatibility với config v1. DNSE ở trạng thái `integration_in_progress`, nhưng access/permission, từng symbol, exchange, coverage và adjustment chưa được xác minh. `selected_provider_id` vẫn null; xem `docs/DATA_SOURCE_POLICY.md` và `docs/PHASE_1_COMPLETION_REPORT.md`.
+`configs/data_sources.yaml` là provider registry schema 2.0.0. Loader hỗ trợ registry v2 và giữ backward compatibility với config v1. Registry ghi riêng DNSE, Vietcap, VNDirect, CafeF và KBS; không provider nào selected/permitted/verified. Package v0.4.1 chỉ có daily OHLCV source adapter cho DNSE và Vietcap; các adapter khác chưa triển khai cho ASM. `selected_provider_id` vẫn null; xem `docs/DATA_SOURCE_POLICY.md` và `docs/VN_MARKET_DATA_INTEGRATION.md`.
 
 Normalized policy contract yêu cầu `trading_date`, `symbol`, `instrument_type`, `exchange`, OHLCV, currency, source, retrieval/availability timestamps, adjustment policy và schema version. Runtime giữ record v1 với `ticker` và thêm `NormalizedDailySecurityRecord` v2; DNSE hiện chỉ trả raw v1 vì exchange/currency/adjustment chưa đủ chứng cứ cho normalized acceptance.
 
-Không chấp nhận synthetic data làm dữ liệu huấn luyện hoặc nghiệm thu. Smoke test thành công chỉ chứng minh request HPG/STOCK/1D giới hạn đã trả dữ liệu và các kiểm tra trên 5 record nhận được đã đạt; không xác minh provider permission, toàn bộ 10 cổ phiếu/6 chỉ số, coverage 2–3 năm hoặc data acceptance. Xem `docs/PHASE_1_COMPLETION_REPORT.md` và `docs/DATA_SOURCE_POLICY.md` để biết trạng thái hiện hành.
+Không chấp nhận synthetic data làm dữ liệu huấn luyện hoặc nghiệm thu. Smoke test thành công chỉ chứng minh request HPG/STOCK/1D giới hạn đã trả dữ liệu và các kiểm tra trên 5 record nhận được đã đạt; không xác minh provider permission, toàn bộ 10 cổ phiếu/6 chỉ số, coverage 5 năm hoặc data acceptance. Xem `docs/PHASE_1_COMPLETION_REPORT.md` và `docs/DATA_SOURCE_POLICY.md` để biết trạng thái hiện hành.
 
 ## Cấu trúc source mới
 
@@ -98,12 +98,14 @@ stdlib. pyproject.toml khai báo:
 | analysis, phase sau | scikit-learn | Bốn baseline ASM sau phê duyệt |
 | analysis, phase sau | matplotlib, seaborn | EDA/báo cáo sau phê duyệt |
 | schema-tools, tùy chọn | pydantic, PyYAML | Đánh giá schema/YAML tooling sau |
+| market-data, tùy chọn | `vn-market-data` v0.4.1, pinned source commit | Daily source adapter riêng cho DNSE/Vietcap; không dùng cache/fallback API |
 | build | setuptools >=69,<85 | Đóng gói src layout khi được phép |
 
 Không có FastAPI, Streamlit, MCP hoặc inference service. Docker Compose chỉ
 cung cấp one-shot config check, không phải hạ tầng triển khai model.
-Optional extras chưa được dùng triển khai model. Version ranges không phải
-lockfile; chưa kiểm chứng toàn bộ tổ hợp dependency hoặc tái lập bit-for-bit.
+Optional extras chưa được dùng triển khai model. `vn-market-data` là VCS pin
+và chưa được cài trong task tích hợp. Version ranges không phải lockfile;
+chưa kiểm chứng toàn bộ tổ hợp dependency hoặc tái lập bit-for-bit.
 
 ## Docker cho Phase 1
 
@@ -135,7 +137,7 @@ dẫn khi Owner cho phép tạo môi trường/cài package; không tự chạy:
 ~~~powershell
 Set-Location E:\ASM_MachineLearning
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[test]"
+.\.venv\Scripts\python.exe -m pip install -e ".[market-data,test]"
 ~~~
 
 Không cần nhóm analysis/schema-tools để chạy foundation. Không tự đổi Python
@@ -186,7 +188,7 @@ Test Firewall vẫn tuyệt đối; không thử truy cập để chứng minh.
 ## Roadmap và blockers
 
 1. Xác minh provider access/terms/capability, supported instruments và coverage.
-2. Xác minh dữ liệu lịch sử 2–3 năm theo từng mã, exchange mapping, calendar,
+2. Xác minh dữ liệu lịch sử 5 năm theo từng mã, exchange mapping, calendar,
    adjustment/vintage và data acceptance; Owner duyệt nguồn/kế hoạch thu thập.
 3. Đối chiếu rubric gốc và xác nhận đa ngành.
 4. Chỉ sau Owner review/approval mới bắt đầu Phase 2: ingestion, EDA,

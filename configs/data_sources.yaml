@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0",
-  "policy_revision": "phase_1.3",
+  "policy_revision": "phase_1.4.2_vn_market_data",
   "runtime_compatibility": {
     "status": "supported_v2_legacy_v1",
     "usage": "runtime_config",
@@ -18,8 +18,8 @@
     "required_data_type": "historical_securities_market_data",
     "required_interval": "1d",
     "history_target_years": {
-      "minimum": 2,
-      "maximum": 3
+      "minimum": 5,
+      "maximum": 5
     },
     "required_exchange": null,
     "mandatory_provider_ids": [],
@@ -61,9 +61,17 @@
       "provider_type": "securities_market_data_provider_candidate",
       "role": "candidate",
       "required_for_asm": false,
+      "supported_data_types": [
+        "historical_securities_market_data"
+      ],
       "availability_status": "blocked",
       "access_status": "needs_owner_input",
       "permission_status": "unverified",
+      "permitted_use_cases": [],
+      "permission_evidence_ref": null,
+      "credential_mode": "unknown",
+      "required_environment_variables": [],
+      "credential_configuration_evidence_ref": null,
       "verification_status": "unverified",
       "capabilities_verified": false,
       "supported_instruments": null,
@@ -82,9 +90,17 @@
       "provider_type": "securities_market_data_provider_candidate",
       "role": "candidate",
       "required_for_asm": false,
+      "supported_data_types": [
+        "historical_securities_market_data"
+      ],
       "availability_status": "unverified",
       "access_status": "unverified",
       "permission_status": "unverified",
+      "permitted_use_cases": [],
+      "permission_evidence_ref": null,
+      "credential_mode": "unknown",
+      "required_environment_variables": [],
+      "credential_configuration_evidence_ref": null,
       "verification_status": "unverified",
       "capabilities_verified": false,
       "supported_instruments": null,
@@ -103,9 +119,17 @@
       "provider_type": "securities_market_data_provider_candidate",
       "role": "candidate",
       "required_for_asm": false,
+      "supported_data_types": [
+        "historical_securities_market_data"
+      ],
       "availability_status": "unverified",
       "access_status": "unverified",
       "permission_status": "unverified",
+      "permitted_use_cases": [],
+      "permission_evidence_ref": null,
+      "credential_mode": "unknown",
+      "required_environment_variables": [],
+      "credential_configuration_evidence_ref": null,
       "verification_status": "unverified",
       "capabilities_verified": false,
       "supported_instruments": null,
@@ -124,9 +148,17 @@
       "provider_type": "securities_market_data_api",
       "role": "candidate",
       "required_for_asm": false,
+      "supported_data_types": [
+        "historical_securities_market_data"
+      ],
       "availability_status": "unverified",
       "access_status": "unverified",
       "permission_status": "unverified",
+      "permitted_use_cases": [],
+      "permission_evidence_ref": null,
+      "credential_mode": "unknown",
+      "required_environment_variables": [],
+      "credential_configuration_evidence_ref": null,
       "verification_status": "unverified",
       "capabilities_verified": false,
       "supported_instruments": [
@@ -166,6 +198,204 @@
         "evidence_url": "https://developers.dnse.com.vn/docs/guide/ratelimits/"
       },
       "integration_status": "integration_in_progress"
+    },
+    {
+      "provider_id": "dnse_vn_market_data",
+      "provider_name": "DNSE via vn-market-data 0.4.1",
+      "provider_type": "securities_market_data_api_candidate",
+      "role": "candidate",
+      "required_for_asm": false,
+      "supported_data_types": [
+        "historical_securities_market_data"
+      ],
+      "availability_status": "unverified",
+      "access_status": "unverified",
+      "permission_status": "unverified",
+      "permitted_use_cases": [],
+      "permission_evidence_ref": null,
+      "credential_mode": "none",
+      "required_environment_variables": [],
+      "credential_configuration_evidence_ref": "local-package-source-review:vn-market-data-0.4.1:dnse",
+      "verification_status": "unverified",
+      "capabilities_verified": false,
+      "supported_instruments": [
+        "STOCK",
+        "INDEX"
+      ],
+      "supported_exchanges": null,
+      "supported_intervals": [
+        "1D"
+      ],
+      "historical_coverage": null,
+      "adjustment_policy": "unknown",
+      "retrieval_timestamp": null,
+      "data_availability_evidence": null,
+      "rate_limit_information": null,
+      "integration_status": "code_implemented",
+      "integration_evidence": {
+        "kind": "local_package_source_review",
+        "package": "vn-market-data",
+        "version": "0.4.1",
+        "source_commit": "89c8d55054613509b1fd9db7226bcea0b7817c03",
+        "module": "vn_market_data.sources.dnse.DNSESource",
+        "scope": "Direct daily get_ohlcv method accepts explicit start/end dates and STOCK/INDEX selection; no ASM live request was made.",
+        "cache": "ASM adapter calls the source directly and bypasses package cache/fallback facade."
+      }
+    },
+    {
+      "provider_id": "vietcap_vn_market_data",
+      "provider_name": "Vietcap via vn-market-data 0.4.1",
+      "provider_type": "securities_market_data_provider_candidate",
+      "role": "candidate",
+      "required_for_asm": false,
+      "supported_data_types": [
+        "historical_securities_market_data"
+      ],
+      "availability_status": "unverified",
+      "access_status": "unverified",
+      "permission_status": "unverified",
+      "permitted_use_cases": [],
+      "permission_evidence_ref": null,
+      "credential_mode": "none",
+      "required_environment_variables": [],
+      "credential_configuration_evidence_ref": "local-package-source-review:vn-market-data-0.4.1:vietcap",
+      "verification_status": "unverified",
+      "capabilities_verified": false,
+      "supported_instruments": [
+        "STOCK",
+        "INDEX"
+      ],
+      "supported_exchanges": null,
+      "supported_intervals": [
+        "1D"
+      ],
+      "historical_coverage": null,
+      "adjustment_policy": "unknown",
+      "retrieval_timestamp": null,
+      "data_availability_evidence": null,
+      "rate_limit_information": null,
+      "integration_status": "code_implemented",
+      "integration_evidence": {
+        "kind": "local_package_source_review",
+        "package": "vn-market-data",
+        "version": "0.4.1",
+        "source_commit": "89c8d55054613509b1fd9db7226bcea0b7817c03",
+        "module": "vn_market_data.sources.vietcap.VietcapSource",
+        "scope": "Direct daily get_ohlcv method accepts explicit start/end dates and STOCK/INDEX selection; no ASM live request was made.",
+        "cache": "ASM adapter calls the source directly and bypasses package cache/fallback facade."
+      }
+    },
+    {
+      "provider_id": "vndirect",
+      "provider_name": "VNDirect via vn-market-data 0.4.1",
+      "provider_type": "securities_market_data_provider_candidate",
+      "role": "candidate",
+      "required_for_asm": false,
+      "supported_data_types": [
+        "market_turnover",
+        "foreign_trading_archive"
+      ],
+      "availability_status": "unverified",
+      "access_status": "unverified",
+      "permission_status": "unverified",
+      "permitted_use_cases": [],
+      "permission_evidence_ref": null,
+      "credential_mode": "unknown",
+      "required_environment_variables": [],
+      "credential_configuration_evidence_ref": null,
+      "verification_status": "unverified",
+      "capabilities_verified": false,
+      "supported_instruments": null,
+      "supported_exchanges": null,
+      "supported_intervals": null,
+      "historical_coverage": null,
+      "adjustment_policy": "unknown",
+      "retrieval_timestamp": null,
+      "data_availability_evidence": null,
+      "rate_limit_information": null,
+      "integration_status": "not_started",
+      "integration_evidence": {
+        "kind": "local_package_source_review",
+        "package": "vn-market-data",
+        "version": "0.4.1",
+        "source_commit": "89c8d55054613509b1fd9db7226bcea0b7817c03",
+        "module": "vn_market_data.sources.vndirect.VNDirectSource",
+        "scope": "Package source exposes market turnover and foreign-trading archive; no daily OHLCV method was found."
+      }
+    },
+    {
+      "provider_id": "cafef",
+      "provider_name": "CafeF via vn-market-data 0.4.1",
+      "provider_type": "securities_market_data_provider_candidate",
+      "role": "candidate",
+      "required_for_asm": false,
+      "supported_data_types": [
+        "foreign_trading_history"
+      ],
+      "availability_status": "unverified",
+      "access_status": "unverified",
+      "permission_status": "unverified",
+      "permitted_use_cases": [],
+      "permission_evidence_ref": null,
+      "credential_mode": "unknown",
+      "required_environment_variables": [],
+      "credential_configuration_evidence_ref": null,
+      "verification_status": "unverified",
+      "capabilities_verified": false,
+      "supported_instruments": null,
+      "supported_exchanges": null,
+      "supported_intervals": null,
+      "historical_coverage": null,
+      "adjustment_policy": "unknown",
+      "retrieval_timestamp": null,
+      "data_availability_evidence": null,
+      "rate_limit_information": null,
+      "integration_status": "not_started",
+      "integration_evidence": {
+        "kind": "local_package_source_review",
+        "package": "vn-market-data",
+        "version": "0.4.1",
+        "source_commit": "89c8d55054613509b1fd9db7226bcea0b7817c03",
+        "module": "vn_market_data.sources.cafef.CafeFSource",
+        "scope": "Package source exposes foreign-trading history; no daily OHLCV method was found."
+      }
+    },
+    {
+      "provider_id": "kbs",
+      "provider_name": "KBS via vn-market-data 0.4.1",
+      "provider_type": "securities_market_data_provider_candidate",
+      "role": "candidate",
+      "required_for_asm": false,
+      "supported_data_types": [
+        "trade_tape"
+      ],
+      "availability_status": "unverified",
+      "access_status": "unverified",
+      "permission_status": "unverified",
+      "permitted_use_cases": [],
+      "permission_evidence_ref": null,
+      "credential_mode": "unknown",
+      "required_environment_variables": [],
+      "credential_configuration_evidence_ref": null,
+      "verification_status": "unverified",
+      "capabilities_verified": false,
+      "supported_instruments": null,
+      "supported_exchanges": null,
+      "supported_intervals": null,
+      "historical_coverage": null,
+      "adjustment_policy": "unknown",
+      "retrieval_timestamp": null,
+      "data_availability_evidence": null,
+      "rate_limit_information": null,
+      "integration_status": "not_started",
+      "integration_evidence": {
+        "kind": "local_package_source_review",
+        "package": "vn-market-data",
+        "version": "0.4.1",
+        "source_commit": "89c8d55054613509b1fd9db7226bcea0b7817c03",
+        "module": "vn_market_data.sources.kbs.KBSSource",
+        "scope": "Package source exposes current/last-session trade tape; no daily OHLCV method was found."
+      }
     }
   ]
 }

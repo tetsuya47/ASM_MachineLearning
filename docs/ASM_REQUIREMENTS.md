@@ -27,7 +27,7 @@ Sáu chỉ số là ngữ cảnh bổ trợ, không phải sáu cổ phiếu m�
 
 | File cấu hình | Trách nhiệm |
 |---|---|
-| `configs/project.yaml` | Project `0.1.0`, Python target `3.12`, classification, horizon một phiên, target rule, chính sách phiên cuối, timezone, history target 2–3 năm |
+| `configs/project.yaml` | Project `0.1.0`, Python target `3.12`, classification, horizon một phiên, target rule, chính sách phiên cuối, timezone, history target 5 năm |
 | `configs/universe.yaml` | Vai trò cổ phiếu/chỉ số và trạng thái xác nhận đa ngành |
 | `configs/data_sources.yaml` | Provider Adapter registry schema 2.0.0; metadata candidate/permission/provenance và acceptance gate; DNSE integration in progress, unverified |
 | `configs/validation.yaml` | VND, quarantine không sửa raw, calendar cung cấp rõ ràng, availability cần evidence |
@@ -62,5 +62,5 @@ Bốn file `.yaml` hiện sử dụng **JSON-compatible YAML 1.2**: cú pháp JS
 
 Synthetic tests cho Fix A+B đạt **41 passed, 0 failed, 0 skipped**; PowerShell parser trả `PARSER_OK`. Một bounded live smoke đạt HTTP 200 và kiểm tra 5 record HPG/STOCK/1D; xem `PHASE_1_COMPLETION_REPORT.md` cho bằng chứng và giới hạn.
 
-Trước khi chọn provider hoặc thu thập dataset ASM chính thức cần xác minh quyền/điều khoản, coverage universe, lịch sử 2–3 năm, mapping/exchange, adjustment và data quality; Owner cần duyệt nguồn và kế hoạch thu thập. Rubric gốc và xác nhận đa ngành vẫn pending. Foundation Phase 1 đã hoàn thành về triển khai, nhưng data readiness chưa đạt; overall Phase 1 được giữ `PARTIAL` theo acceptance gate nguồn/dữ liệu hiện hành. Phase 2 chưa bắt đầu. Test Firewall vẫn có hiệu lực.
+Trước khi chọn provider hoặc thu thập dataset ASM chính thức cần xác minh quyền/điều khoản, coverage universe, lịch sử 5 năm, mapping/exchange, adjustment và data quality; Owner cần duyệt nguồn và kế hoạch thu thập. `vn-market-data` v0.4.1 có code adapter riêng cho DNSE và Vietcap; CafeF, VNDirect, KBS chỉ được cấu hình theo khả năng package đã thấy và chưa có ASM daily OHLCV adapter. Chưa gọi API thật khi tích hợp package. Rubric gốc và xác nhận đa ngành vẫn pending. Foundation Phase 1 đã hoàn thành về triển khai, nhưng data readiness chưa đạt; overall Phase 1 được giữ `PARTIAL` theo acceptance gate nguồn/dữ liệu hiện hành. Phase 2 chưa bắt đầu. Test Firewall vẫn có hiệu lực.
 

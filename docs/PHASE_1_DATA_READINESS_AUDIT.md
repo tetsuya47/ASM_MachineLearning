@@ -127,11 +127,12 @@ chat.
 | Adjustment policy | UNVERIFIED | Neither official endpoint documentation nor prior smoke evidence establishes adjustment behavior. |
 | Provider data usage permission | BLOCKED | Published terms restrict use to customer securities trading; no project-specific permission was found. |
 
-The owner-specified five-year target is used in this audit. Existing runtime
-configuration and older Phase 1 policy documents still encode a two-to-three
-year target; they were not changed in this task. That configuration mismatch
-must be resolved before relying on the runtime configuration as the five-year
-acceptance policy.
+The owner-specified five-year target is used in this audit. At the time it was
+written, the runtime configuration still encoded a two-to-three-year target.
+The later vn-market-data integration updated the current runtime target to five
+years and recorded that change in current policy docs. Earlier Phase 1 reports
+retain the historical two-to-three-year decision. This configuration update
+does not supply coverage evidence or change the blocked acceptance result.
 
 ```text
 PHASE_1_DATA_READINESS=NOT_READY
@@ -153,8 +154,8 @@ PHASE_2_READY=NO
 7. Phase 1 closure: **not ready; overall status remains PARTIAL**.
 8. Current blockers: no written evidence permitting the project's ML use and
    temporary processing/retention; no 16-symbol or five-year responses; index
-   aliases unverified; runtime configuration still specifies two-to-three
-   years; adjustment policy and trading-session continuity unknown.
+   aliases unverified; adjustment policy and trading-session continuity
+   unknown. Older phase reports describe the prior two-to-three-year target.
 
 ## Scope and safety record
 

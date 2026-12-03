@@ -1658,3 +1658,31 @@ Do data readiness chưa đạt acceptance gate nguồn/dữ liệu hiện hành,
 dataset chính thức cần xác minh quyền, coverage/history và Owner duyệt nguồn
 cùng kế hoạch thu thập. Chi tiết trạng thái được duy trì trong
 `docs/PHASE_1_COMPLETION_REPORT.md`.
+
+---
+
+# 26. Owner-approved vn-market-data integration and current history target — 02/12/2026
+
+Yêu cầu tích hợp `ternlabs/vn-market-data` v0.4.1 phê duyệt optional pinned
+dependency và adapter synthetic-test cho daily OHLCV; không bao gồm live API
+request, data collection, model work hoặc chuyển Data Readiness sang READY.
+Target lịch sử hiện hành là **5 năm**, thay thế mục tiêu 2–3 năm ghi trong các
+quyết định Phase 1 trước đó. Hai trường config `history_min_years` và
+`history_max_years` cùng fixed target của registry phải là `5`.
+
+Public entry point là `create_vn_market_data_provider(config)` trong
+`asm_ml.data.providers`; factory tạo implementation class private
+`_VnMarketDataDailyProvider` sau authorization gate, chọn đúng một source theo
+ID `dnse_vn_market_data` hoặc `vietcap_vn_market_data` cho mỗi instance: DNSE
+hoặc Vietcap. Adapter gọi `DNSESource.get_ohlcv` hoặc `VietcapSource.get_ohlcv` trực
+tiếp với ngày bắt đầu/kết thúc rõ ràng; không gọi cache/fallback facade, không
+tạo SQLite trong repository, và không merge provider records. Raw provenance
+giữ provider-specific ID, source record ID và `retrieved_at`; exchange,
+currency, availability và adjustment vẫn unknown khi không có evidence.
+
+Package v0.4.1 cũng có source code VNDirect, CafeF và KBS, nhưng các source đó
+không cung cấp daily OHLCV trong capability được rà soát. Chúng chỉ là
+configured candidates cho data type package nêu ra; chưa có ASM daily adapter.
+Không provider nào selected, permitted hoặc verified. Xem
+`docs/VN_MARKET_DATA_INTEGRATION.md`; license MIT được giữ ở
+`licenses/vn-market-data-LICENSE.txt`.

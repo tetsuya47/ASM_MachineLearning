@@ -20,6 +20,9 @@ analysis = [
     "seaborn>=0.13,<1",
 ]
 schema-tools = ["pydantic>=2.7,<3", "PyYAML>=6.0,<7"]
+market-data = [
+    "vn-market-data @ git+https://github.com/ternlabs/vn-market-data.git@89c8d55054613509b1fd9db7226bcea0b7817c03",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
