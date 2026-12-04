@@ -480,3 +480,34 @@ def test_credentials_missing_names_variables_without_exposing_values():
     assert "DNSE_API_KEY" in str(error.value)
     assert "DNSE_API_SECRET" in str(error.value)
     assert "synthetic" not in str(error.value)
+
+
+@pytest.mark.parametrize("read_fails", [False, True])
+def test_stdlib_transport_closes_http_error_handle_even_when_reading_fails(monkeypatch, read_fails):
+    import io
+    from urllib.error import HTTPError
+
+    from asm_ml.data.providers import dnse_http
+
+    class ErrorBody(io.BytesIO):
+        def read(self, size=-1):
+            if read_fails:
+                raise TimeoutError("synthetic response read timeout")
+            return super().read(size)
+
+    body = ErrorBody(b"synthetic rate-limit response")
+    error = HTTPError(DNSE_API_ORIGIN + "/price/ohlc", 429, "synthetic failure", {}, body)
+
+    class Opener:
+        def open(self, request, *, timeout):
+            raise error
+
+    monkeypatch.setattr(dnse_http, "build_opener", lambda *args: Opener())
+    if read_fails:
+        with pytest.raises(TimeoutError, match="synthetic response read timeout"):
+            dnse_http._stdlib_transport(DNSE_API_ORIGIN + "/price/ohlc", {}, 1, 8)
+    else:
+        assert dnse_http._stdlib_transport(DNSE_API_ORIGIN + "/price/ohlc", {}, 1, 8) == (
+            429, {}, b"synthetic",
+        )
+    assert body.closed
