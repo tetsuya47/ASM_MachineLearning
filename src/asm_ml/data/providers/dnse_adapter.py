@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 
 from asm_ml.core.errors import ContractError, ProviderError
 from asm_ml.data.contracts import RawMarketRecord
-from asm_ml.data.providers import (
+from asm_ml.data.providers.contracts import (
     DailyMarketRequest,
     MarketDataProvider,
     ProviderBatch,

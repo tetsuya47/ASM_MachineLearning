@@ -2,7 +2,7 @@
 
 **Ngày:** 01/12/2026
 **Workspace:** E:\ASM_MachineLearning — xác nhận đây là project root Git hiện hành.
-**Trạng thái tại snapshot ban đầu:** **PARTIAL — Phase 1 foundation, Phase 1.2 policy revision và Phase 1.3 DNSE code/config migration đã triển khai; DNSE live smoke chưa chạy tại thời điểm đó.** Snapshot ban đầu được giữ trong mục 1–8; mục 9–10 ghi kết quả hoàn tất hiện hành và phân biệt foundation/data readiness. Phase 2 chưa bắt đầu.
+**Trạng thái tại snapshot ban đầu:** **PARTIAL — Phase 1 foundation, Phase 1.2 policy revision và Phase 1.3 DNSE code/config migration đã triển khai; DNSE live smoke chưa chạy tại thời điểm đó.** Snapshot ban đầu được giữ trong mục 1–8; mục 9–11 là các checkpoint lịch sử ngày 02–03/12/2026. Mục 12 cập nhật inventory và hardening ngày 04/12/2026; các câu chưa triển khai labels/features/models/interfaces hoặc transport cũ trong snapshot trước không mô tả source hiện hành. Phase 2 chưa bắt đầu. Mục tiêu history hiện hành là **5 năm**, thay mục tiêu 2–3 năm trong snapshot cũ.
 
 ## 1. Phạm vi đã thực hiện
 
@@ -192,7 +192,7 @@ và error rỗng. Đây là one-shot config check; không có service API chạy
 Không có raw API response hay dữ liệu smoke nào được lưu trong repository hoặc
 thư mục dữ liệu.
 
-## 10. Kết luận hiện hành và acceptance gate
+## 10. Kết luận checkpoint 2026-12-02 và acceptance gate
 
 **Foundation implementation: COMPLETE.** Code foundation, Fix A+B, test được
 chỉ định, bounded live smoke và Docker config/build/runtime đều có bằng chứng
@@ -209,5 +209,69 @@ Vì acceptance gate hiện hành yêu cầu dữ liệu từ provider verified/p
 coverage đủ trước khi chọn/nhận dữ liệu ASM, kết luận tổng thể tiếp tục là
 `PHASE_1_PARTIAL`. Phase 2 chưa bắt đầu. Xem
 `docs/PHASE_1_COMPLETION_REPORT.md` để có bảng trạng thái cuối.
+
+## 11. Cập nhật Phase 1 — Đồng bộ Offline Data Readiness (B1–B6) — 2026-12-03
+
+Các phần 1–10 giữ nguyên snapshot lịch sử tương ứng. Đối chiếu mã nguồn cho phần triển khai offline tiếp theo (`docs/DATA_READINESS_SPECIFICATION.md`) xác nhận:
+
+- **Đã triển khai offline (B1–B6, I1–I6, D1–D3):**
+  - `src/asm_ml/data/validation/strict_daily.py`: cố định 10 stocks / 6 indices và roles (B1); `1d` interval, `source_resolution`, `resolution_evidence`, 17-part `series_identity` (B2); strict availability evidence từ chối sentinel/placeholder (B3); `VolumeState` và `volume_evidence` (B4); `PriceScaleConversionPolicy`. Đường v1 (`validation/daily.py`, `NormalizedDailyMarketRecord`, `ProviderProvenance`) giữ nguyên tương thích.
+  - `src/asm_ml/data/readiness/{coverage,quality,evidence}.py`: báo cáo coverage/quality 16 mã, `ReadinessException` với reviewer/disposition/`acceptance_impact`/scope linkage (B5), và `build_evidence_package` với `real_readiness_eligible = false` cố định.
+  - `src/asm_ml/data/providers/{__init__,vn_market_data_adapter}.py`: `RetrievalLimits`, `DailySourcePage` với `ContractError` ổn định cho oversized ints, `NaN`, `Inf`, invalid types (B6) và `ControlledDailyProvider` (chỉ chạy với injected offline source doubles; real transport bị chặn vì thiếu operational bounds).
+- **Bằng chứng kiểm thử được báo cáo trước đó (offline synthetic only):** Regression report trước đó ghi nhận **957 passed, 0 failed, 0 skipped, exit code 0** (không chạy lại trong lượt đồng bộ B8). Mọi yêu cầu B1–B6, I1–I6, D1–D3 chỉ mới được kiểm chứng qua synthetic fixtures/doubles; dữ liệu thật, quyền thật và upstream semantics chưa được chứng minh.
+- **Trạng thái bắt buộc giữ nguyên:** Data Readiness `NOT_READY`, Phase 1 `PARTIAL`, Phase 2 `NO`, `selected_provider_id = null`, `real_readiness_eligible = false`, Real dataset acceptance `NOT_VERIFIABLE`.
+- **Blockers còn lại:** B7 (real provider transport operational bounds), B9 (provider permission và Owner authorization evidence), B10 (actual mapping/capability cho đủ 16 instruments, exchange và calendar evidence), B11 (units, volume semantics, adjustments, corporate actions, vintage và availability evidence), B12 (actual five-year dataset coverage, quality và Owner acceptance).
+
+## 12. Current offline inventory và Provider Data Integrity Hardening — 2026-12-04
+
+Owner đã duyệt software continuation offline tại mục 28–29 của
+`PROJECT_ARCHITECTURE.md`. Source hiện có `asm_ml.data.panel` / `.lineage`,
+`asm_ml.features` (technical và six-index Daily context),
+`asm_ml.forecasting` (labels, purged datasets, bốn Base Models ASM,
+OOF/meta, evaluation/comparison), `asm_ml.research.eda`, candidate/acceptance
+review và blocked inference governance/audit. REST, Dashboard và MCP đã có
+implementation cùng offline framework verification. Các câu “chưa có” trong
+mục 1–10 là lịch sử; không được dùng để kết luận các module này chưa bắt đầu.
+Fitting/evaluation trong tests chỉ nhận synthetic inputs; không có real-data
+training, accepted model, production inference hoặc phase promotion.
+
+Hardening hiện hành sửa hai parser vendored DNSE/Vietcap và adapter để giữ
+raw trước normalization: original body base64/digest, source values/presence/
+states, series/bar ordering và parse issues. Không fill missing/invalid volume
+bằng zero, sort, bỏ bar lỗi hoặc mặc định scale giá DNSE. Raw date projection
+có trace; unknown units/mapping/adjustment/availability không được tự xác nhận.
+Validators v1/v2 quarantine `SOURCE_PARSE_REJECTED` / `SOURCE_SCOPE_REJECTED`
+với original raw reference. Chỉ explicit strict conversion policy có evidence
+mới tạo normalized output và conversion lineage; raw values vẫn bất biến.
+
+Absolute monotonic deadline đi từ outer workflow qua request opening và từng
+lần đọc chunk; cancellation/deadline/byte bounds được kiểm tra ở các điểm đọc,
+response được cleanup, retry không vượt total deadline. Controlled execution
+đòi `open_with_deadline` và deadline-aware `read_chunk`; transport chỉ có idle
+timeout hoặc plain callable bị từ chối `PROVIDER_OPERATIONAL_BOUNDS_UNSUPPORTED`.
+Legacy factory mặc định cũng fail closed sau authorization, không gọi unbounded
+source; private `_source_loader` chỉ dành cho synthetic compatibility tests.
+Không có real transport đã chứng minh hard bound cho blocking read/cleanup;
+deadline-aware synthetic doubles chỉ chứng minh orchestration. **B7 vẫn
+PARTIAL, real transport verification BLOCKED**, không đánh dấu raw fidelity
+toàn hệ thống COMPLETE. Hook synthetic thiếu original-body evidence giữ
+`UNKNOWN`/`UNAVAILABLE`.
+
+Số test unique, lệnh thực chạy, focused/full regression, static/pip checks và
+file inventory của hardening được tập trung ở mục 13, checkpoint 2026-12-04
+của `PHASE_1_COMPLETION_REPORT.md`. Kết quả 957 và các checkpoint cũ phía trên
+giữ nguyên phạm vi lịch sử; không cộng focused/full/history hoặc xem một run
+trước đó là bằng chứng toàn current tree. `RUNTIME_VERIFICATION.md` lưu các
+checkpoint ASGI/AppTest/MCP offline trước đây; đây không phải production
+verification.
+
+Data Readiness vẫn `NOT_READY`, Phase 1 `PARTIAL`, Phase 2 `NO`,
+`selected_provider_id = null`, `real_readiness_eligible = false`, Real dataset
+acceptance `NOT_VERIFIABLE`, production runtime gate `BLOCKED`.
+B9 provider permission, B10 actual 16-instrument mapping/capability/calendar,
+B11 source semantics/vintage/availability và B12 actual five-year coverage/
+quality/Owner acceptance chưa đóng. Không chọn DNSE hoặc Vietcap, không gọi
+live API, không truy cập `data/`, `.env` hoặc credentials, không sửa
+dependencies hoặc Git staging/history trong lượt hardening.
 
 

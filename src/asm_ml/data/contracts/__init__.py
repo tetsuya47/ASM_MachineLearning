@@ -9,6 +9,7 @@ from re import fullmatch
 from types import MappingProxyType
 
 from asm_ml.core.errors import ContractError
+from asm_ml.data.lineage import RecordLineage
 from asm_ml.data.provenance import ProviderProvenance
 
 SCHEMA_VERSION = "1.0.0"
@@ -172,6 +173,7 @@ class NormalizedDailySecurityRecord:
     provenance: ProviderProvenance
     adjustment_policy: str
     schema_version: str = NORMALIZED_SECURITY_SCHEMA_VERSION
+    lineage: RecordLineage | None = None
 
     def __post_init__(self) -> None:
         if self.schema_version != NORMALIZED_SECURITY_SCHEMA_VERSION:
@@ -198,11 +200,24 @@ class NormalizedDailySecurityRecord:
         if not (self.low <= self.open <= self.high and self.low <= self.close <= self.high):
             raise ContractError("INVALID_OHLC", "Prices violate daily OHLC relationships.")
         if self.instrument_type is InstrumentType.STOCK:
-            if self.currency not in _ISO_4217_CURRENCIES:
+            if not isinstance(self.currency, str) or self.currency not in _ISO_4217_CURRENCIES:
                 raise ContractError("INVALID_CURRENCY", "Stock currency must be an ISO 4217 alpha-3 code.", field="currency")
         elif self.currency is not None:
             raise ContractError("INVALID_CURRENCY", "Index currency must remain unset unless a separate unit contract is approved.", field="currency")
         _text(self.adjustment_policy, "adjustment_policy")
+        if self.lineage is not None:
+            if not isinstance(self.lineage, RecordLineage):
+                raise ContractError("INVALID_RECORD_LINEAGE", "Record lineage must be typed or explicitly absent.")
+            identity = self.lineage.identity
+            expected = {"provider_id": self.source, "symbol": self.symbol,
+                        "instrument_type": self.instrument_type.value, "exchange": self.exchange,
+                        "currency": self.currency, "adjustment_policy": self.adjustment_policy}
+            if any(getattr(identity, name) is not None and getattr(identity, name) != value
+                   for name, value in expected.items()):
+                raise ContractError("INVALID_RECORD_LINEAGE", "Normalized record conflicts with its source identity.")
+            if (self.lineage.trading_date is not None and self.lineage.trading_date != self.trading_date
+                    or self.lineage.provenance is not None and self.lineage.provenance != self.provenance):
+                raise ContractError("INVALID_RECORD_LINEAGE", "Normalized record conflicts with its retained provenance/session.")
 
     @property
     def source(self) -> str:
@@ -215,6 +230,14 @@ class NormalizedDailySecurityRecord:
     @property
     def available_at(self) -> datetime | None:
         return self.provenance.available_at
+
+    @property
+    def lineage_status(self) -> str:
+        return "UNKNOWN" if self.lineage is None else self.lineage.completeness
+
+    @property
+    def lineage_digest(self) -> str | None:
+        return None if self.lineage is None else self.lineage.content_digest
 
 
 @dataclass(frozen=True, slots=True)

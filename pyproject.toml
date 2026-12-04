@@ -10,6 +10,10 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = []
 
+[project.scripts]
+asm-ml-api = "asm_ml.api.runner:main"
+asm-ml-mcp = "asm_ml.mcp.server:main"
+
 [project.optional-dependencies]
 test = ["pytest>=8,<10"]
 analysis = [
@@ -20,6 +24,20 @@ analysis = [
     "seaborn>=0.13,<1",
 ]
 schema-tools = ["pydantic>=2.7,<3", "PyYAML>=6.0,<7"]
+# Proposed interface runtime pins; declaration does not install these extras.
+api = [
+    "fastapi==0.165.0",
+    "pydantic==2.14.4",
+    "starlette==1.10.0",
+    "uvicorn==0.55.0",
+]
+dashboard = ["streamlit==1.68.0"]
+mcp = [
+    "mcp==2.3.0",
+    "pydantic==2.14.4",
+    "starlette==1.10.0",
+    "uvicorn==0.55.0",
+]
 market-data = [
     "vn-market-data @ git+https://github.com/ternlabs/vn-market-data.git@89c8d55054613509b1fd9db7226bcea0b7817c03",
 ]
@@ -31,7 +49,7 @@ include = ["asm_ml*"]
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests/unit", "tests/contract"]
-pythonpath = ["src"]
+pythonpath = ["src", "tests"]
 addopts = "--import-mode=importlib --capture=sys -p no:cacheprovider -p no:logging"
 norecursedirs = [
     "data", "results", "logs", "artifacts", ".git", ".venv", "venv",

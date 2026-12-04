@@ -1,8 +1,13 @@
 # Phase 1 Completion Report — ASM_MachineLearning
 
-**Ngày cập nhật tài liệu:** 2026-12-03 — hiệu chỉnh báo cáo, không phải ngày chạy test mới.
-**Phạm vi:** Phase 1 foundation, Phase 1.3 DNSE integration, Fix A+B, bounded
-live smoke test và Docker environment. Phase 2 chưa bắt đầu.
+**Ngày cập nhật tài liệu:** 2026-12-04 — Provider Data Integrity Hardening và đồng bộ source/governance.
+**Phạm vi hiện hành:** foundation, các continuation software offline đã duyệt và provider hardening; không real-data collection hoặc production acceptance. Phase 2 chưa bắt đầu.
+
+**Đọc theo checkpoint:** mục 1–9 giữ kết quả closure ngày 02/12/2026;
+mục 10–12 giữ các cập nhật ngày 02–03/12/2026. Những câu chưa có model/API,
+source-loader/transport cũ và số test ở các mục này mô tả đúng snapshot tương
+ứng, được thay thế về inventory hiện hành bởi mục 13. Không cộng các kết quả
+test lịch sử, focused và full regression thành một tổng.
 
 ## 1. Executive Summary
 
@@ -13,7 +18,8 @@ DNSE API authentication được xác nhận cho request smoke, nhưng provider
 permission, universe coverage và dữ liệu lịch sử 5 năm chưa được xác minh.
 Acceptance gate provider-neutral yêu cầu nguồn permitted/verified và coverage
 đủ trước khi chọn/nhận dataset ASM; vì vậy giữ `PHASE_1_FINAL_STATUS=PARTIAL`.
-Phase 2 chưa bắt đầu. Đây không phải hệ thống prediction/API server.
+Phase 2 chưa bắt đầu. Ở checkpoint 02/12 này chưa có prediction/API server;
+inventory interface offline hiện hành được phân biệt tại mục 13.
 
 Docker Compose config, image build và one-shot runtime đã được Owner xác nhận
 thành công: image `asm_machinelearning-config-check`, container
@@ -199,3 +205,168 @@ selection remains `null`, providers remain unapproved/unverified, and the
 five-year policy and all 16 universe symbols remain unchanged. No new provider
 approval is recorded. `PHASE_1_DATA_READINESS=NOT_READY`,
 `PHASE_1_FINAL_STATUS=PHASE_1_PARTIAL`, and `PHASE_2_READY=NO` remain unchanged.
+
+## 12. Offline Data Readiness Implementation (B1–B6) and Remaining Blockers — 2026-12-03
+
+Independent source inspection verified the additive offline Data Readiness and strict validation implementation added after Section 11 (without rerunning tests or modifying code):
+
+- **Verified offline implementation (B1–B6):**
+  - **B1 (Fixed 10-stock / 6-index universe & fixed roles):** Enforced in `src/asm_ml/data/validation/strict_daily.py` (`_APPROVED_STOCKS`, `_APPROVED_INDICES`), `src/asm_ml/data/readiness/quality.py` (`_STOCKS`, `_INDICES`, `_inventory`), `src/asm_ml/data/readiness/coverage.py`, and `configs/universe.yaml`; v1 `validation/daily.py` (`ValidationPolicy.allowed_tickers`) and `config/loader.py` structural tests remain compatible.
+  - **B2 (Daily interval, source resolution, resolution evidence & series identity):** Enforced in `strict_daily.py` (`SecurityRecordMetadata`, 17-part `series_identity`, `PriceScaleConversionPolicy`, `validate_security_records`), `readiness/quality.py` (`raw_identities`), `readiness/coverage.py` (`canonical_interval="1d"`), and `readiness/evidence.py` (`_accepted_content`).
+  - **B3 (Strict availability evidence & sentinel/placeholder rejection):** Enforced in `strict_daily.py` (`_known`, `AVAILABILITY_UNKNOWN`, `AVAILABILITY_EVIDENCE_UNKNOWN`) and preserved as `MISSING_EVIDENCE` / `missing_evidence` in `quality.py` and `evidence.py`; `ProviderProvenance` v1 and `daily.py` warning compatibility are preserved. (`quality.py` and `evidence.py` use narrower sentinel checks than `strict_daily._known` for non-availability reference/exception strings.)
+  - **B4 (Volume fidelity, snapshot 03/12):** Enforced via `VolumeState` (`OBSERVED`, `MISSING`, `UPSTREAM_IMPUTED_ZERO`, `UNKNOWN`) and `volume_evidence` in `strict_daily.py`, with lineage preserved in `quality.py` and `evidence.py`; at that snapshot provider parsers/adapters had not yet received the raw-fidelity hardening in Section 13. These metadata checks alone did not prove preserved wire values.
+  - **B5 (Structured exceptions & scope linkage):** Enforced in `readiness/quality.py` (`ReadinessException`, `_exception_assessment`) and `readiness/coverage.py` (`exception_refs`, `coverage_links`, `exceptions_do_not_waive_window=True`), plus binding in `evidence.py`.
+  - **B6 (Stable numeric contract errors):** Enforced in `src/asm_ml/data/providers/__init__.py` (`_finite_number`, `RetrievalLimits`, `DailySourcePage`) and numeric parsers across `daily.py` / adapters for oversized integers, `NaN`, `+/-inf`, booleans, and invalid types without invoking `__float__`/`__lt__`. (`evidence.py:_typed` stringifies `int` values and `canonical_json` does not catch `ValueError` for >4300-digit ints outside `RetrievalLimits`/`DailySourcePage`.)
+- **Previously reported offline regression result:** **957 passed, 0 failed, 0 skipped, exit code 0** (reported prior to this B8 documentation sync; not re-executed here). All B1–B6, I1–I6, and D1–D3 checks are verified **only through offline synthetic tests** using fake sources, calendars, and evidence declarations.
+- **Unchanged mandatory statuses:**
+  - Data Readiness: `NOT_READY`
+  - Phase 1: `PARTIAL`
+  - Phase 2: `NO`
+  - `selected_provider_id = null`
+  - `real_readiness_eligible = false`
+  - Real dataset acceptance: `NOT_VERIFIABLE`
+- **Remaining blockers (unresolved):**
+  - **B7:** Real provider transport operational bounds remain unresolved (`create_controlled_daily_provider` fails closed with `PROVIDER_OPERATIONAL_BOUNDS_UNSUPPORTED` when `_source_loader=None`).
+  - **B9 / B9.2 — 2026-12-03:** Documentation review COMPLETE; Owner purpose CONFIRMED (academic/student research; historical Daily OHLCV for ML research/model training; commercial use neither authorized nor assumed). Provider permission for both exact chart routes is NEEDS_PROVIDER_CONFIRMATION; evidence NOT_VERIFIABLE, Runtime gate BLOCKED, closure OPEN. Two requests are prepared, NOT_SENT. See [Data Provider Permission Assessment](DATA_PROVIDER_PERMISSION_ASSESSMENT.md). Selection requires sufficient permission and technical/data verification; no provider approval/selection or Data Readiness/Phase promotion is recorded.
+  - **B10:** Actual mapping and source capability for all 16 instruments; exchange and calendar evidence.
+  - **B11:** Units, volume semantics, adjustments, corporate actions, vintage and availability evidence.
+  - **B12:** Actual five-year dataset coverage, quality and Owner acceptance.
+
+## 13. Provider Data Integrity Hardening — 2026-12-04
+
+### Current software inventory and evidence boundaries
+
+The Owner-authorized continuations in architecture Sections 28–29 implemented
+Daily panels/labels, technical features and six-index context, purged temporal
+datasets, EDA, the four required sklearn Base Models, OOF-only logistic stacking,
+evaluation/comparison, candidate metadata and offline acceptance review.
+Serving includes metadata preflight and request audit; the production runtime
+gate remains immutable `BLOCKED`. REST, Streamlit and MCP have actual framework
+verification on offline inputs, as recorded in `RUNTIME_VERIFICATION.md`.
+Shared state remains process-local; there is no accepted production model,
+artifact loader/release registry or real-data performance result. These software
+implementations do not mean that governance Phase 2 has started.
+
+Historical framework regression evidence reports **2324 passed, 0 failed,
+0 skipped**, exit 0, on 2026-12-03. That selected run predates the newer
+comparison/acceptance/inference-governance hardening tests and is not a claim
+that every current test was covered. Current hardening verification is recorded
+separately below. The older 41/63/157/957/2201/2324 checkpoints retain their
+original scopes and must not be added together.
+
+### Root causes and implemented changes
+
+| Workstream | Root cause | Implemented behavior | Remaining limit |
+|---|---|---|---|
+| DNSE/Vietcap raw fidelity | Provider parsers converted numbers, filled missing/invalid volume with zero, dropped malformed bars, sorted results and scaled DNSE stock prices before raw record creation. | Vendored parsers retain original body bytes as shared immutable base64/digest plus source series/bar position, timestamp/symbol, original cells, presence/state, array lengths and parse issues. No implicit price scaling, volume fill, sorting or invalid/out-of-window bar removal. Adapter creates immutable raw records before numeric normalization, with source row and date-projection evidence. | In-memory byte preservation is not provider authentication, permission or real-data acceptance. Synthetic injected rows without original-body evidence remain `UNKNOWN`/`UNAVAILABLE`. |
+| Rejection and conversion lineage | Parser repair/drop behavior could conceal source errors from validators. | Daily v1 and strict v2 validators quarantine `SOURCE_PARSE_REJECTED` and `SOURCE_SCOPE_REJECTED` with original raw references. Explicit strict `PriceScaleConversionPolicy` / conversion trace / record lineage distinguish untouched raw values from derived normalized output. | Units, volume semantics, mapping, adjustment/vintage and availability still need provider/Owner evidence (B10/B11); no automatic DNSE ×1000 or assumed Vietcap semantics. |
+| Streaming total deadline | Socket idle timeout and an outer elapsed-time check could only reject output after an overlong blocking read. | One absolute monotonic deadline flows through outer request, opening and every deadline-aware `read_chunk`, with pre/post deadline/cancellation checks, byte bounds, cleanup and retry budget. Missing `open_with_deadline`/reader support raises `TransportDeadlineUnsupportedError`, mapped to `PROVIDER_OPERATIONAL_BOUNDS_UNSUPPORTED`. | Stdlib/plain callable transport has no proven total-deadline guarantee and fails closed for controlled execution. Offline doubles verify orchestration; no live DNS/socket/TLS/blocking-read/cleanup implementation has been accepted. |
+
+The controlled adapter uses the hardened vendored sources for the two existing
+provider IDs, without the upstream cache/fallback facade or a new provider.
+The legacy `create_vn_market_data_provider` now fails closed with
+`PROVIDER_OPERATIONAL_BOUNDS_UNSUPPORTED` after authorization unless its private
+synthetic source hook is supplied; it cannot silently fall back to an unbounded
+source. Both factory paths retain authorization before construction. Raw
+evidence remains in memory; this task does not authorize writing provider
+payloads, collecting data or changing retention policy. No hard real-transport
+deadline or end-to-end raw fidelity is claimed `COMPLETE` while these
+limitations remain.
+
+### Verification scope and actual commands
+
+The final focused selection covered these nine files under `tests/unit/`:
+`test_provider_raw_fidelity.py`, `test_http_streaming_deadline.py`,
+`test_provider_integrity_workflow.py`, `test_vendored_vn_market_data.py`,
+`test_vn_market_data_adapter.py`, `test_validation.py`, `test_strict_daily.py`,
+`test_price_scale_conversion.py` and `test_provider_controls.py`.
+Result: **505 passed, 0 failed, 0 skipped, 0 warnings**, exit **0**, in
+**12.65s**. An earlier focused attempt exposed four failures at a removed
+`import_module` compatibility seam; the symbol was restored without executing
+dynamic source imports, then the entire focused selection passed.
+
+The full reviewed selection consists of 41 unit files, 13 contract files,
+three framework files and only
+`tests/integration/test_dnse_api.py::TestDNSELiveGateOffline` (58 targets).
+It includes the newer comparison, acceptance, inference-governance/audit and
+training-boundary tests absent from the historical 2324-case run. Selection
+uses nonrecursive listing of the three named test directories; it never
+discovers the repository root or any data directory. Live integration methods
+in the same integration file are not selected.
+
+The run used the existing `.venv-interfaces` interpreter and pre-collection
+isolation guards, disabled plugin autoload/cache/logging, warning-as-error and
+an external fixture directory. The executed PowerShell invocation was:
+
+```powershell
+$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = '1'
+$env:PYTHONDONTWRITEBYTECODE = '1'
+$asmIntegrityRun = 'C:\Users\Admin\AppData\Local\Temp\asm-provider-integrity-regression-f94be7e5f6cc4b7e8f6a5e3a34449e85'
+$asmIntegritySelection = Get-Content -LiteralPath (Join-Path $asmIntegrityRun 'selection.txt')
+& 'E:\ASM_MachineLearning\.venv-interfaces\Scripts\python.exe' -B -W error -m pytest -c 'E:\ASM_MachineLearning\pyproject.toml' --rootdir='E:\ASM_MachineLearning\tests' --confcutdir='E:\ASM_MachineLearning\tests' --capture=sys -p no:cacheprovider -p no:logging --basetemp (Join-Path $asmIntegrityRun 'fixtures') --junitxml (Join-Path $asmIntegrityRun 'pytest-junit.xml') @asmIntegritySelection -q -rs 2>&1 | Tee-Object -FilePath (Join-Path $asmIntegrityRun 'pytest-output.txt')
+```
+
+### Governance and remaining blockers
+
+Software hardening and offline verification are separate from real-data
+verification and production acceptance. **B7 remains `PARTIAL`; real transport
+verification is `BLOCKED`.** B9 permission remains `NEEDS_PROVIDER_CONFIRMATION`
+for both exact chart routes; Owner academic purpose does not grant provider
+permission. B10 mapping/capabilities/calendar, B11 units/volume/adjustment/
+vintage/availability and B12 actual five-year coverage/quality/Owner acceptance
+remain unresolved. No provider is selected or approved by these changes.
+
+`Data Readiness: NOT_READY` · `Phase 1: PARTIAL` · `Phase 2: NO` ·
+`selected_provider_id = null` · `real_readiness_eligible = false` ·
+`Real dataset acceptance: NOT_VERIFIABLE` · `Production runtime gate: BLOCKED`.
+
+The task changes only scoped software, synthetic tests and these five
+governance documents. No `data/` contents, real payloads, credentials or `.env`
+are read; no external provider/API call, dependency change, Git staging,
+commit/history change or gate promotion is authorized.
+
+## Final Offline Software Handoff verification — 2026-12-04
+
+Recorded at **2026-12-04T18:38:34+07:00 (Asia/Bangkok)**. This is the Owner-requested
+final verification of the three remaining groups only; no development work.
+**Offline Software Handoff: `PASS`** within this offline scope.
+
+| Check | Actual new-run evidence | Exit code |
+|---|---|---|
+| `tests/framework/test_fastapi_runtime.py` | **76 passed, 0 failed, 0 errors, 0 skipped**, 4.56s; existing API runner wiring test passed | **0** |
+| AST + trailing-whitespace convention | **130 Python files**, 0 AST errors, 0 trailing-whitespace errors | **0** |
+| Bounded `git diff --check` | No whitespace errors; only LF-to-CRLF warnings | **0** |
+| Bounded `git status --short --untracked-files=all` | Entry inventory: 20 tracked modified, 129 untracked, 0 staged; preserved | **0** |
+
+API start/end: `2026-12-04T18:36:41.3166751+07:00` / `2026-12-04T18:36:46.5202599+07:00`.
+Static start/end: `2026-12-04T18:36:41.398243+07:00` / `2026-12-04T18:36:41.654241+07:00`.
+The API run used the existing `.venv-interfaces` interpreter with `-B -W error`,
+plugin autoload disabled, `--rootdir=tests --confcutdir=tests`, explicit framework
+file selection, the existing isolation guard, no cache/logging plugin, and an
+external temporary fixture/evidence directory. The API runner test uses the
+existing fake Uvicorn hook; framework HTTP executes in memory, with no listener.
+
+Exact PowerShell verification commands, bounded path selection, local evidence
+locations and the complete pre-existing change inventory are recorded in
+[`FINAL_HANDOFF.md`, section K](FINAL_HANDOFF.md#k-final-verification--2026-12-04).
+The static command used stdlib `ast.parse`/`tokenize.open` and checked trailing
+spaces/tabs under `src`, `tests`, `scripts`; it did not execute those files.
+No Ruff/Black/mypy or other formatter/linter is configured in `pyproject.toml`;
+these tools are **NOT_RUN (not configured)**, and none was installed.
+`git diff --check` is bounded to allowed tracked paths; status also lists allowed
+untracked paths. Data, credentials, environments and protected output areas were
+excluded from Git verification.
+
+Broader regression, MCP/Dashboard reruns, provider/live API checks, real dataset
+acceptance, deployment and production verification are **NOT_RUN in this pass**.
+Historical counts elsewhere in this report were neither reused as new-run
+results nor added to the 76 tests. B7 and B9–B12 remain open.
+
+Unchanged: **Phase 1 `PARTIAL`**, **Data Readiness `NOT_READY`**, **Phase 2 `NO`**,
+**`selected_provider_id = null`**, **`real_readiness_eligible = false`**,
+**Real dataset acceptance `NOT_VERIFIABLE`**, **Production runtime `BLOCKED`**.
+
+Only `docs/FINAL_HANDOFF.md` and `docs/PHASE_1_COMPLETION_REPORT.md` were edited.
+No backend code, tests, configuration, dependencies or data was changed; no
+provider API, real data, credentials or `.env` was used; `data/` and Test Firewall
+were not accessed; no Git staging or history-changing command was run.

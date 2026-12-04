@@ -195,6 +195,11 @@ def validate_records(
 
     for index, record in enumerate(originals):
         fields = record.fields
+        evidence = fields.get("_raw_evidence")
+        if isinstance(evidence, Mapping) and evidence.get("parse_issues"):
+            add(index, "SOURCE_PARSE_REJECTED", "The retained source payload has parser rejection evidence.", field="_raw_evidence.parse_issues")
+        if fields.get("raw_issues"):
+            add(index, "SOURCE_SCOPE_REJECTED", "The retained source row is outside its explicit request scope.", field="raw_issues")
         for name in _REQUIRED:
             if name not in fields:
                 add(index, "MISSING_REQUIRED_FIELD", "A required field is absent.", field=name)
