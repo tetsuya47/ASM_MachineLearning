@@ -1,0 +1,33 @@
+{
+  "status": "COMPACT_VALIDATED",
+  "api_tests_passed": 61,
+  "api_tests_failed": 0,
+  "browser_checks_passed": 10,
+  "browser_checks": [
+    "standalone app serves charts, merged CSS and new navigation",
+    "all four analysis tabs load",
+    "ticker and theme switching",
+    "320/390/768/1024 widths fit",
+    "market page shows ten stocks and project page loads",
+    "guest admin access is denied",
+    "admin login and twenty persisted customers work after relocation",
+    "customer edit persists on reload",
+    "admin users table has 21 accounts",
+    "user sees own profile and cannot read admin records"
+  ],
+  "javascript_and_server_errors": 0,
+  "compilation": "passed",
+  "cli_seed": {
+    "admin": 1,
+    "users": 20,
+    "profiles": 20,
+    "reseed_preserved": 20
+  },
+  "cli_app_factory_with_dash": "passed",
+  "tested_python": "3.14",
+  "target_python": "3.12 (not directly tested)",
+  "known_warning": "Starlette WSGIMiddleware deprecation; dependencies unchanged",
+  "runtime_database_or_credentials_packaged": false,
+  "original_project_and_database_modified": false,
+  "market_and_ml": "existing mock services, no model/data pipeline included"
+}

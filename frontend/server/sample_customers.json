@@ -1,0 +1,380 @@
+{
+  "schema_version": "1",
+  "source_version": "customer-demo-v1",
+  "is_sample": true,
+  "description": "20 hồ sơ khách hàng hư cấu do nhóm dự án sử dụng để minh họa. Không chứa mật khẩu, số điện thoại, tài khoản ngân hàng, số dư hoặc giao dịch thật.",
+  "customers": [
+    {
+      "username": "user01",
+      "customer_code": "KH0001",
+      "full_name": "Nguyễn Minh An",
+      "city": "Hà Nội",
+      "occupation": "Kỹ sư phần mềm",
+      "experience_level": "beginner",
+      "investment_goal": "learning",
+      "risk_tolerance": "low",
+      "interested_sectors": [
+        "Ngân hàng",
+        "Thép"
+      ],
+      "initial_watchlist": [
+        "VCB",
+        "HPG"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user02",
+      "customer_code": "KH0002",
+      "full_name": "Trần Ngọc Bình",
+      "city": "TP. Hồ Chí Minh",
+      "occupation": "Nhân viên kế toán",
+      "experience_level": "intermediate",
+      "investment_goal": "long_term",
+      "risk_tolerance": "medium",
+      "interested_sectors": [
+        "Bất động sản"
+      ],
+      "initial_watchlist": [
+        "VIC",
+        "VHM"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user03",
+      "customer_code": "KH0003",
+      "full_name": "Lê Hoàng Chi",
+      "city": "Đà Nẵng",
+      "occupation": "Giảng viên",
+      "experience_level": "experienced",
+      "investment_goal": "growth",
+      "risk_tolerance": "high",
+      "interested_sectors": [
+        "Dầu khí",
+        "Ngân hàng"
+      ],
+      "initial_watchlist": [
+        "GAS",
+        "MBB"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user04",
+      "customer_code": "KH0004",
+      "full_name": "Phạm Anh Dũng",
+      "city": "Hải Phòng",
+      "occupation": "Chủ cửa hàng",
+      "experience_level": "beginner",
+      "investment_goal": "preservation",
+      "risk_tolerance": "low",
+      "interested_sectors": [
+        "Thép"
+      ],
+      "initial_watchlist": [
+        "HPG"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user05",
+      "customer_code": "KH0005",
+      "full_name": "Hoàng Thùy Giang",
+      "city": "Cần Thơ",
+      "occupation": "Nhân viên kinh doanh",
+      "experience_level": "intermediate",
+      "investment_goal": "learning",
+      "risk_tolerance": "medium",
+      "interested_sectors": [
+        "Ngân hàng",
+        "Bất động sản"
+      ],
+      "initial_watchlist": [
+        "TCB",
+        "VHM",
+        "BID"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user06",
+      "customer_code": "KH0006",
+      "full_name": "Vũ Đức Hải",
+      "city": "Huế",
+      "occupation": "Chuyên viên thiết kế",
+      "experience_level": "experienced",
+      "investment_goal": "long_term",
+      "risk_tolerance": "high",
+      "interested_sectors": [
+        "Ngân hàng",
+        "Thép"
+      ],
+      "initial_watchlist": [
+        "VCB",
+        "HPG"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user07",
+      "customer_code": "KH0007",
+      "full_name": "Đặng Khánh Hân",
+      "city": "Hà Nội",
+      "occupation": "Sinh viên",
+      "experience_level": "beginner",
+      "investment_goal": "growth",
+      "risk_tolerance": "low",
+      "interested_sectors": [
+        "Bất động sản"
+      ],
+      "initial_watchlist": [
+        "VIC",
+        "VHM"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user08",
+      "customer_code": "KH0008",
+      "full_name": "Bùi Quang Huy",
+      "city": "TP. Hồ Chí Minh",
+      "occupation": "Chuyên viên vận hành",
+      "experience_level": "intermediate",
+      "investment_goal": "preservation",
+      "risk_tolerance": "medium",
+      "interested_sectors": [
+        "Dầu khí",
+        "Ngân hàng"
+      ],
+      "initial_watchlist": [
+        "GAS",
+        "MBB"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user09",
+      "customer_code": "KH0009",
+      "full_name": "Đỗ Thanh Hương",
+      "city": "Đà Nẵng",
+      "occupation": "Kỹ sư phần mềm",
+      "experience_level": "experienced",
+      "investment_goal": "learning",
+      "risk_tolerance": "high",
+      "interested_sectors": [
+        "Thép"
+      ],
+      "initial_watchlist": [
+        "HPG"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user10",
+      "customer_code": "KH0010",
+      "full_name": "Hồ Gia Khang",
+      "city": "Hải Phòng",
+      "occupation": "Nhân viên kế toán",
+      "experience_level": "beginner",
+      "investment_goal": "long_term",
+      "risk_tolerance": "low",
+      "interested_sectors": [
+        "Ngân hàng",
+        "Bất động sản"
+      ],
+      "initial_watchlist": [
+        "TCB",
+        "VHM",
+        "BID"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user11",
+      "customer_code": "KH0011",
+      "full_name": "Ngô Bảo Linh",
+      "city": "Cần Thơ",
+      "occupation": "Giảng viên",
+      "experience_level": "intermediate",
+      "investment_goal": "growth",
+      "risk_tolerance": "medium",
+      "interested_sectors": [
+        "Ngân hàng",
+        "Thép"
+      ],
+      "initial_watchlist": [
+        "VCB",
+        "HPG"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user12",
+      "customer_code": "KH0012",
+      "full_name": "Dương Tuấn Minh",
+      "city": "Huế",
+      "occupation": "Chủ cửa hàng",
+      "experience_level": "experienced",
+      "investment_goal": "preservation",
+      "risk_tolerance": "high",
+      "interested_sectors": [
+        "Bất động sản"
+      ],
+      "initial_watchlist": [
+        "VIC",
+        "VHM"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user13",
+      "customer_code": "KH0013",
+      "full_name": "Lý Phương Nam",
+      "city": "Hà Nội",
+      "occupation": "Nhân viên kinh doanh",
+      "experience_level": "beginner",
+      "investment_goal": "learning",
+      "risk_tolerance": "low",
+      "interested_sectors": [
+        "Dầu khí",
+        "Ngân hàng"
+      ],
+      "initial_watchlist": [
+        "GAS",
+        "MBB"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user14",
+      "customer_code": "KH0014",
+      "full_name": "Mai Yến Nhi",
+      "city": "TP. Hồ Chí Minh",
+      "occupation": "Chuyên viên thiết kế",
+      "experience_level": "intermediate",
+      "investment_goal": "long_term",
+      "risk_tolerance": "medium",
+      "interested_sectors": [
+        "Thép"
+      ],
+      "initial_watchlist": [
+        "HPG"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user15",
+      "customer_code": "KH0015",
+      "full_name": "Phan Quốc Phong",
+      "city": "Đà Nẵng",
+      "occupation": "Sinh viên",
+      "experience_level": "experienced",
+      "investment_goal": "growth",
+      "risk_tolerance": "high",
+      "interested_sectors": [
+        "Ngân hàng",
+        "Bất động sản"
+      ],
+      "initial_watchlist": [
+        "TCB",
+        "VHM",
+        "BID"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user16",
+      "customer_code": "KH0016",
+      "full_name": "Võ Hà Phương",
+      "city": "Hải Phòng",
+      "occupation": "Chuyên viên vận hành",
+      "experience_level": "beginner",
+      "investment_goal": "preservation",
+      "risk_tolerance": "low",
+      "interested_sectors": [
+        "Ngân hàng",
+        "Thép"
+      ],
+      "initial_watchlist": [
+        "VCB",
+        "HPG"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user17",
+      "customer_code": "KH0017",
+      "full_name": "Đinh Đức Quân",
+      "city": "Cần Thơ",
+      "occupation": "Kỹ sư phần mềm",
+      "experience_level": "intermediate",
+      "investment_goal": "learning",
+      "risk_tolerance": "medium",
+      "interested_sectors": [
+        "Bất động sản"
+      ],
+      "initial_watchlist": [
+        "VIC",
+        "VHM"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user18",
+      "customer_code": "KH0018",
+      "full_name": "Trịnh Ngọc Thảo",
+      "city": "Huế",
+      "occupation": "Nhân viên kế toán",
+      "experience_level": "experienced",
+      "investment_goal": "long_term",
+      "risk_tolerance": "high",
+      "interested_sectors": [
+        "Dầu khí",
+        "Ngân hàng"
+      ],
+      "initial_watchlist": [
+        "GAS",
+        "MBB"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user19",
+      "customer_code": "KH0019",
+      "full_name": "Cao Nhật Trường",
+      "city": "Hà Nội",
+      "occupation": "Giảng viên",
+      "experience_level": "beginner",
+      "investment_goal": "growth",
+      "risk_tolerance": "low",
+      "interested_sectors": [
+        "Thép"
+      ],
+      "initial_watchlist": [
+        "HPG"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    },
+    {
+      "username": "user20",
+      "customer_code": "KH0020",
+      "full_name": "Lâm Hồng Vân",
+      "city": "TP. Hồ Chí Minh",
+      "occupation": "Chủ cửa hàng",
+      "experience_level": "intermediate",
+      "investment_goal": "preservation",
+      "risk_tolerance": "medium",
+      "interested_sectors": [
+        "Ngân hàng",
+        "Bất động sản"
+      ],
+      "initial_watchlist": [
+        "TCB",
+        "VHM",
+        "BID"
+      ],
+      "notes": "Hồ sơ hư cấu để minh họa quản lý khách hàng; không phải dữ liệu cá nhân hoặc tư vấn đầu tư."
+    }
+  ]
+}
