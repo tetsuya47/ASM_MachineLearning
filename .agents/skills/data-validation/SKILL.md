@@ -96,6 +96,24 @@ Additional rules:
 - Daily target is next-session direction (`1d`) for the ASM core.
 - Intraday target/horizon must be separately defined and validated.
 - Never merge labels or feature windows across horizons.
+
+## Daily lineage and context boundaries
+
+- Preserve the named 17-field strict identity using `RecordLineage` and
+  `SourceLineageCatalog`; retain original source units separately from explicit
+  conversion outputs. Missing legacy lineage remains `None`, never fabricated.
+- Carry validation/transformation evidence and separate Train/evaluation
+  dependency catalogs through features, datasets and candidate metadata. A
+  digest reference does not replace the inspectable in-memory lineage catalog.
+- Use opt-in `MarketContextConfig` for Daily stock/index joins. Require exact
+  instrument sessions and an explicit cutoff for every observed stock/date;
+  check the complete index prefix's availability and retrieval against cutoff.
+- Use `Asia/Ho_Chi_Minh` to validate the decision's market date and UTC for
+  derived clocks. Do not infer calendars or source timestamps from weekdays.
+- Keep unavailable context statuses and `None` distinct from observed zero;
+  never forward-fill, backfill or select another provider implicitly.
+- Requested dataset/snapshot/lineage references stay unverified while the
+  production gate is blocked; never describe them as executed source evidence.
 - Each horizon requires its own schema, cutoff logic, model version and evaluation.
 
 ## Failure policy

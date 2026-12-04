@@ -1686,3 +1686,103 @@ configured candidates cho data type package nêu ra; chưa có ASM daily adapter
 Không provider nào selected, permitted hoặc verified. Xem
 `docs/VN_MARKET_DATA_INTEGRATION.md`; license MIT được giữ ở
 `licenses/vn-market-data-LICENSE.txt`.
+
+---
+
+# 27. Offline Data Readiness & Strict Validation Sync (B1–B6) — 03/12/2026
+
+Các module offline cho Data Readiness và kiểm định strict v2 đã được triển khai và kiểm tra đối chiếu mã nguồn (`docs/DATA_READINESS_SPECIFICATION.md`, `docs/PHASE_1_COMPLETION_REPORT.md`):
+
+- **Strict daily validation & v2 normalization (`src/asm_ml/data/validation/strict_daily.py`):** `validate_security_records` thực thi cố định 10 cổ phiếu `prediction_target` và 6 chỉ số `market_context` (B1), daily interval `1d` / `source_resolution` / `resolution_evidence` / 17-part `series_identity` (B2), strict availability evidence từ chối sentinel/placeholder (B3), `VolumeState` (`OBSERVED`, `MISSING`, `UPSTREAM_IMPUTED_ZERO`, `UNKNOWN`) (B4), và `PriceScaleConversionPolicy`. Đường v1 (`validate_records`, `NormalizedDailyMarketRecord`, `ProviderProvenance`) giữ nguyên tương thích.
+- **Controlled operational boundary (`src/asm_ml/data/providers/`):** `create_controlled_daily_provider`, `ControlledDailyProvider`, `RetrievalLimits`, `DailyRequestScope`, `DailySourcePage` kiểm soát timeout/byte/page/request/retry/cursor/re-authorization trên injected source doubles và từ chối giá trị số ngoài phạm vi (`10**10000`, `NaN`, `Inf`, `bool`, type sai) bằng `ContractError` ổn định (B6). Không có real transport đạt operational bounds (`_source_loader=None` fail-closed `PROVIDER_OPERATIONAL_BOUNDS_UNSUPPORTED`).
+- **Offline readiness reports & evidence (`src/asm_ml/data/readiness/`):** `coverage.py`, `quality.py` (`ReadinessException`, B5), và `evidence.py` (`build_evidence_package`, `canonical_digest`, `package_to_dict`, `verify_evidence_binding`) chỉ dùng synthetic/in-memory inputs; luôn giữ `real_readiness_eligible = false`, `selected_provider_id = null`.
+- **Phạm vi kiểm chứng & blockers:** Các tiêu chí B1–B6, I1–I6 và D1–D3 chỉ mới được kiểm chứng bằng **offline synthetic tests** (báo cáo regression trước đó: **957 passed, 0 failed, 0 skipped, exit code 0**, không chạy lại trong lượt đồng bộ tài liệu B8). Trạng thái hiện hành giữ nguyên: **Data Readiness `NOT_READY`**, **Phase 1 `PARTIAL`**, **Phase 2 `NO`**, **`selected_provider_id = null`**, **`real_readiness_eligible = false`**, **Real dataset acceptance `NOT_VERIFIABLE`**. Các blockers **B7** (real provider transport operational bounds) và **B9–B12** (permission/Owner authorization, 16-instrument mappings/exchange/calendar, units/volume semantics/adjustments/vintage/availability, 5-year dataset coverage/quality/Owner acceptance) vẫn chưa được giải quyết.
+
+---
+
+# 28. Owner-authorized offline software continuation — 03/12/2026
+
+Owner yêu cầu tiếp tục code từ workspace hiện hành, hoàn thiện Features và
+roadmap offline, chỉ dùng synthetic fixtures độc lập. Phạm vi phần mềm này
+không thay đổi governance phase, Data Readiness, provider selection hoặc quyền
+truy cập dữ liệu. Các giới hạn ở mục 27 tiếp tục giữ nguyên.
+
+Source thực tế hiện có thêm `asm_ml.data.panel`, `asm_ml.features.daily` và
+`asm_ml.forecasting` cho Daily labels, causal features và purged temporal
+datasets. Sessions do caller cung cấp; warm-up không dịch mốc chia tập.
+Feature decision phải sớm hơn outcome availability; retrieval trễ không được
+biến thành bằng chứng dự báo quá khứ.
+
+`asm_ml.research.eda` thống kê normalized panel trong bộ nhớ, tách từng
+instrument/source và ghép correlation theo cả hai đầu phiên. Training/evaluation
+ở `asm_ml.forecasting.training` và `.evaluation` chạy bốn model ASM bằng sklearn
+đã cài, với imputer/scaler chỉ fit Train. Execution chỉ nhận evidence
+`SYNTHETIC`; không có real-data execution, model acceptance hoặc artifact I/O.
+
+`asm_ml.forecasting.oof` tạo expanding walk-forward trên outer Train, purge theo
+target-end và knowledge cutoff. `.stacking` fit logistic meta-model chỉ trên bốn
+cột xác suất OOF và yêu cầu Base Model cuối cùng cùng schema/source/Train binding.
+Metrics giữ riêng kết quả synthetic; không tuning, calibration hoặc chọn model
+trên Test. Toàn bộ candidate tiếp tục là `OFFLINE_CANDIDATE`.
+
+`asm_ml.registry` chỉ lưu metadata Base Model candidate và báo cáo Validation
+khớp manifest theo append-only trong bộ nhớ; không lưu/load artifact hoặc cung
+cấp promotion. `asm_ml.serving.daily` kiểm tra request rồi trả
+`RUNTIME_GATE_BLOCKED` trước mọi registry/provider/model operation. Đây là
+serving foundation bị chặn, chưa phải production inference hoặc HTTP API.
+
+`asm_ml.news` cung cấp revision/availability alignment có processing-status
+clock; chưa có transport hoặc NLP model. `asm_ml.intraday` cung cấp contracts
+1m/5m độc lập cho closed candles/horizon/fresh snapshot trên session/expected
+starts tường minh; chưa polling hoặc có model Intraday. Không suy diễn provider
+capability, lịch exchange hay quyền từ các contracts này.
+
+Inventory, kết quả test thực chạy và phần còn dang dở được duy trì ở
+`docs/OFFLINE_MODULE_IMPLEMENTATION.md`. FastAPI, Streamlit và Python MCP SDK
+chưa có trong môi trường được kiểm tra; không cài dependency hoặc coi domain
+software đã kiểm thử là bằng chứng các framework đang chạy.
+
+---
+
+# 29. Owner-authorized Daily lineage and market context continuation — 03/12/2026
+
+Owner đã duyệt tiếp tục implementation và synthetic tests cho lineage,
+Daily market-context join, sửa dependency direction của provider và đề xuất
+shared state đa process. Không mở quyền dữ liệu hoặc chuyển governance phase.
+
+`asm_ml.data.lineage` cung cấp `SourceSeriesIdentity`, `RecordLineage` và
+`SourceLineageCatalog`, lineage schema `1.0.0`. Normalized Daily v2 bổ sung
+sidecar optional, giữ nguyên v1 và các trường cũ. Sidecar giữ đủ 17 trường
+strict series identity, raw binding, provenance, validation/transformation và
+clocks đã được cung cấp. Legacy không có bằng chứng giữ `None`/`UNKNOWN`;
+không suy diễn event timestamp từ ngày giao dịch. Panel, feature prefix,
+label successor, dataset partition, Base Models, OOF/meta, evaluation và
+candidate registry giữ các catalog/binding riêng. Public interfaces chỉ xuất
+summary bounded; request dataset/snapshot/lineage refs là yêu cầu chưa xác minh,
+không phải executed lineage khi serving gate vẫn BLOCKED.
+
+`asm_ml.features.context` bổ sung opt-in `MarketContextConfig`: join sáu chỉ số
+vào features của mười stock theo đúng ngày giao dịch và cutoff của từng stock.
+Session scopes phải tường minh; không fill hoặc fallback giữa ngày/provider.
+Mỗi prefix phải có availability và retrieval không muộn hơn cutoff. Missing,
+holiday, unknown, late và warm-up có trạng thái riêng, giá trị `None`; observed
+zero giữ nguyên. Cutoff dùng ngày `Asia/Ho_Chi_Minh`, clocks tổng hợp lưu UTC.
+Joined feature version/schema tách khỏi stock-only features. Context lineage
+được giữ cùng dataset và model binding; không ghép Intraday.
+
+Provider contracts chuyển vào dependency leaf `data/providers/contracts.py`;
+facade cũ re-export cùng objects và public type identities. Adapter phụ thuộc
+leaf, không import ngược facade. Không đổi permission hoặc transport behavior.
+
+Shared state vẫn chỉ trong cùng instance/process. Đề xuất ports/persistence,
+transaction, concurrency, history và durable audit nằm trong
+`docs/SHARED_STATE_ARCHITECTURE.md`; chưa triển khai database hoặc Redis.
+Audit 17 trường, quy tắc join, file inventory và kết quả kiểm chứng hiện hành
+được ghi trong `docs/DATA_LINEAGE_MARKET_CONTEXT.md` và
+`docs/RUNTIME_VERIFICATION.md`. Các ghi chú framework-pending ở mục 28 là
+lịch sử; framework execution đã có bằng chứng trong venv interface hiện hữu.
+
+Data Readiness `NOT_READY`, Phase 1 `PARTIAL`, Phase 2 `NO`, provider selection
+`null`, real readiness `false` và production runtime gate `BLOCKED` giữ nguyên.
+Không có live API, dữ liệu thật, artifact acceptance hoặc deployment được duyệt
+bởi synthetic software work này.

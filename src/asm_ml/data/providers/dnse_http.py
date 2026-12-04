@@ -46,8 +46,11 @@ def _stdlib_transport(
     try:
         response = opener.open(request, timeout=timeout)
     except HTTPError as exc:
-        body = exc.read(max_response_bytes + 1)
-        return exc.code, exc.headers, body
+        # HTTPError owns a response handle too. Release it on both a bounded
+        # successful read and a read failure, just like the normal response.
+        with exc:
+            body = exc.read(max_response_bytes + 1)
+            return exc.code, exc.headers, body
     with response:
         body = response.read(max_response_bytes + 1)
         return response.status, response.headers, body

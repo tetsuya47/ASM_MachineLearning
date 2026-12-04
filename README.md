@@ -3,20 +3,25 @@
 Nền tảng Python 3.12 cho bài toán **classification xu hướng giá cổ phiếu trong
 phiên giao dịch tiếp theo**. Phiên bản source hiện tại: **0.1.0**.
 
-## Trạng thái và phạm vi
+## Trạng thái và phạm vi — 2026-12-04
 
-Phase 1 foundation đã triển khai cấu hình, data contracts có version,
-provenance, provider interface, validation thuần bộ nhớ, Fix A+B, synthetic
-tests và Docker one-shot config check. Một bounded DNSE live smoke test cũng
-đã đạt cho HPG/1D. Báo cáo nghiệm thu hiện hành ở
-`docs/PHASE_1_COMPLETION_REPORT.md`. Foundation implementation hoàn tất;
-overall Phase 1 vẫn `PARTIAL` vì provider permission và data coverage chưa đạt
-acceptance gate. Phase 2 chưa bắt đầu.
+Source hiện có cấu hình, versioned data contracts/provenance, validation và
+offline Data Readiness, Daily panel/lineage/labels/features, EDA, purged temporal
+datasets, bốn Base Models ASM, OOF/meta-model, evaluation/comparison, candidate
+registry/acceptance metadata, FastAPI, Streamlit Dashboard và MCP. Phần mềm này
+được kiểm chứng bằng synthetic fixtures; việc có code và test offline không
+chứng minh quyền dữ liệu, acceptance hoặc khả năng production.
 
-Chưa có collector thực, EDA, feature engineering, label-generation pipeline,
-train/test split, model, inference, registry, API, dashboard hoặc MCP.
-Phase 2 chưa bắt đầu. Đây là hướng dẫn mới cho foundation, không phải bản
-khôi phục README/rubric gốc của giảng viên.
+Trạng thái quản trị vẫn là **Phase 1 `PARTIAL`**, **Phase 2 `NO`**, Data Readiness
+`NOT_READY`, `selected_provider_id = null`, `real_readiness_eligible = false`,
+real dataset acceptance `NOT_VERIFIABLE` và production inference `BLOCKED`.
+Không provider nào được chọn hoặc xác minh. Chưa có real-data collection,
+real-data acceptance, accepted production model, live inference, News Intelligence
+pipeline hay Intraday model. Phase 2 chưa bắt đầu. Xem
+[`docs/FINAL_HANDOFF.md`](docs/FINAL_HANDOFF.md) để cài đặt, chạy các offline
+interfaces và chuyển tiếp integration boundary; xem
+[`docs/PHASE_1_COMPLETION_REPORT.md`](docs/PHASE_1_COMPLETION_REPORT.md) và
+[`docs/RUNTIME_VERIFICATION.md`](docs/RUNTIME_VERIFICATION.md) để biết bằng chứng.
 
 ## Bài toán ASM đã chốt
 
@@ -25,7 +30,8 @@ khôi phục README/rubric gốc của giảng viên.
 - Công thức định nghĩa: target = 1 if next_close > current_close else 0.
 - Phiên giao dịch kế tiếp không đồng nghĩa ngày lịch kế tiếp.
 - Phiên cuối chưa có giá kế tiếp phải giữ chưa gán nhãn; không gán mặc định 0.
-- Không dùng dữ liệu tương lai làm feature. Chưa tạo nhãn/feature trong Phase 1.
+- Không dùng dữ liệu tương lai làm feature. Offline label/feature workflows chỉ
+  được kiểm chứng với synthetic fixtures; real-data training/acceptance chưa mở.
 - Mục tiêu lịch sử cho ASM: **5 năm**; archive dài hơn không tự động trở thành
   dataset được chấp nhận.
 
@@ -55,14 +61,15 @@ configs/                 Bốn cấu hình có schema_version
 src/asm_ml/config/       Loader cấu hình tường minh
 src/asm_ml/core/         Error types
 src/asm_ml/data/
-  contracts/             Raw, normalized, quality issue, quarantine
+  contracts/             Raw, normalized v1/v2, quality issue, quarantine
   provenance/            Provider identity và timestamp evidence
-  providers/             ABC, bounded daily request và provider batch
-  validation/            Validator không filesystem/provider/network
+  providers/             ABC, bounded daily request, provider batch, controlled workflow
+  readiness/             Offline synthetic coverage, quality và evidence packaging
+  validation/            Validator v1 (daily.py) và strict v2 (strict_daily.py), thuần bộ nhớ
 tests/unit/              Synthetic unit tests và isolation-policy tests
 tests/contract/          Contract và synthetic-provider tests
 tests/conftest.py        Guard trước collection
-docs/                    Requirements, contracts, source policy, Phase 1 report
+docs/                    Requirements, contracts, source policy, readiness spec, Phase 1 reports
 ~~~
 
 Dữ liệu lịch sử giữ nguyên vị trí; không tạo notebooks/reports hoặc module
@@ -93,19 +100,24 @@ stdlib. pyproject.toml khai báo:
 
 | Nhóm | Package | Mục đích |
 |---|---|---|
-| test | pytest >=8,<10 | Unit/contract tests synthetic |
-| analysis, phase sau | pandas, numpy | Bảng dữ liệu và số học |
-| analysis, phase sau | scikit-learn | Bốn baseline ASM sau phê duyệt |
-| analysis, phase sau | matplotlib, seaborn | EDA/báo cáo sau phê duyệt |
+| test | pytest >=8,<10 | Unit, contract và offline framework tests |
+| analysis | pandas, numpy | Offline panel, features và số học |
+| analysis | scikit-learn | Bốn Daily Base Models và OOF/meta workflow trên synthetic inputs |
+| analysis | matplotlib, seaborn | EDA/report utilities; không truy cập market data |
 | schema-tools, tùy chọn | pydantic, PyYAML | Đánh giá schema/YAML tooling sau |
+| api | FastAPI, Pydantic, Starlette, Uvicorn | REST API `/api/v1`; prediction result vẫn blocked |
+| dashboard | Streamlit | Offline metadata and software status UI |
+| mcp | MCP SDK, Pydantic, Starlette, Uvicorn | Bounded MCP tools over stdio for a trusted local host |
 | market-data, tùy chọn | `vn-market-data` v0.4.1, pinned source commit | Daily source adapter riêng cho DNSE/Vietcap; không dùng cache/fallback API |
 | build | setuptools >=69,<85 | Đóng gói src layout khi được phép |
 
-Không có FastAPI, Streamlit, MCP hoặc inference service. Docker Compose chỉ
-cung cấp one-shot config check, không phải hạ tầng triển khai model.
-Optional extras chưa được dùng triển khai model. `vn-market-data` là VCS pin
-và chưa được cài trong task tích hợp. Version ranges không phải lockfile;
-chưa kiểm chứng toàn bộ tổ hợp dependency hoặc tái lập bit-for-bit.
+Các dependency ở trên là optional extras; môi trường tối thiểu không cài chúng.
+Clean install của các extras offline được kiểm tra riêng; xem runbook để biết
+chính xác lệnh và giới hạn. `market-data` là VCS pin và được tách riêng: cài
+package không cấp quyền provider, không chọn provider và không mở network gate.
+Version constraints không phải lockfile và không cam kết tái lập bit-for-bit.
+Docker Compose hiện chỉ cung cấp one-shot config check, không triển khai API,
+dashboard, provider hoặc model.
 
 ## Docker cho Phase 1
 
@@ -131,59 +143,30 @@ build đều PASS; image `asm_machinelearning-config-check` đã tạo. Containe
 và không có lỗi. Đây là one-shot config check; không có API server hay service
 chạy nền được triển khai/xác minh.
 
-**Không có lệnh cài đặt nào được chạy trong Phase 1.** Ví dụ sau chỉ là hướng
-dẫn khi Owner cho phép tạo môi trường/cài package; không tự chạy:
+Để cài các offline software interfaces, xem hướng dẫn PowerShell và môi trường
+isolated trong [`docs/FINAL_HANDOFF.md`](docs/FINAL_HANDOFF.md). Ví dụ rút gọn:
 
 ~~~powershell
 Set-Location E:\ASM_MachineLearning
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[market-data,test]"
+py -3.12 -m venv .venv-handoff
+.\.venv-handoff\Scripts\python.exe -m pip --isolated --require-hashes -r docs\runtime_verification\resolved-requirements.txt
+.\.venv-handoff\Scripts\python.exe -m pip --isolated --no-deps --editable .
+.\.venv-handoff\Scripts\python.exe -m pip --isolated check
 ~~~
 
-Không cần nhóm analysis/schema-tools để chạy foundation. Không tự đổi Python
-hoặc virtual environment hiện tại.
+Không cài `market-data` để chạy offline interfaces. Chỉ cài/khởi chạy provider
+adapter sau khi quyền, provider và phạm vi sử dụng được Owner xác nhận. Không
+đặt credentials trong source hoặc commit.
 
 ## Chạy kiểm thử synthetic an toàn
 
-Trước khi chạy, đọc pyproject.toml, tests/conftest.py và đúng test files.
-Chỉ chạy source đã review. Không dùng pytest trống hoặc chọn root.
-
-Lệnh PowerShell sau không cài package; Python được chọn phải đã có pytest:
-
-~~~powershell
-Set-Location E:\ASM_MachineLearning
-$phase1Names = @(
-  'PYTEST_DISABLE_PLUGIN_AUTOLOAD', 'PYTEST_ADDOPTS',
-  'PYTEST_PLUGINS', 'PYTHONPATH', 'PYTHONDONTWRITEBYTECODE'
-)
-$phase1Previous = @{}
-foreach ($phase1Name in $phase1Names) {
-  $phase1Previous[$phase1Name] = [Environment]::GetEnvironmentVariable($phase1Name, 'Process')
-}
-try {
-  $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = '1'
-  $env:PYTHONDONTWRITEBYTECODE = '1'
-  Remove-Item Env:PYTEST_ADDOPTS,Env:PYTEST_PLUGINS,Env:PYTHONPATH -ErrorAction SilentlyContinue
-  py -3.12 -X utf8 -B -m pytest -c pyproject.toml --rootdir=tests --confcutdir=tests --import-mode=importlib --capture=sys -p no:cacheprovider -p no:logging -q tests/unit tests/contract
-}
-finally {
-  foreach ($phase1Name in $phase1Names) {
-    [Environment]::SetEnvironmentVariable($phase1Name, $phase1Previous[$phase1Name], 'Process')
-  }
-}
-~~~
-
-Pytest cache/logging plugins được tắt, capture dùng memory streams để không
-tạo file/cache hoặc mở Windows device log sink. Guard được cài trước collection:
-chặn data/results/logs/artifacts,
-root dataset discovery, recursive discovery, aliases, network/DNS, subprocess
-và ghi trong repository. Fixtures chỉ dùng synthetic nội tuyến hoặc tmp_path
-ngoài repository. Cấu hình đã commit là source/config được phép đọc, không
-phải market fixture.
-
-Đây là phòng ngừa thao tác vô ý trong Python đã review, không phải OS sandbox
-chống native code độc hại. Không dùng test/import/plugin chưa review.
-Test Firewall vẫn tuyệt đối; không thử truy cập để chứng minh.
+Regression selection, isolation flags, static checks và kết quả thực tế được
+ghi tại [`docs/FINAL_HANDOFF.md`](docs/FINAL_HANDOFF.md). Không chạy pytest trống
+hoặc discovery ở repository root; chỉ dùng lệnh đã review trong runbook. Guard
+synthetic chặn truy cập data/result paths, recursive discovery, network/DNS,
+subprocess và ghi trong repository. Guard này giảm thao tác vô ý, không phải OS
+sandbox cho native code. Test Firewall vẫn tuyệt đối; không thử truy cập để kiểm
+chứng.
 
 ## Roadmap và blockers
 
@@ -191,11 +174,13 @@ Test Firewall vẫn tuyệt đối; không thử truy cập để chứng minh.
 2. Xác minh dữ liệu lịch sử 5 năm theo từng mã, exchange mapping, calendar,
    adjustment/vintage và data acceptance; Owner duyệt nguồn/kế hoạch thu thập.
 3. Đối chiếu rubric gốc và xác nhận đa ngành.
-4. Chỉ sau Owner review/approval mới bắt đầu Phase 2: ingestion, EDA,
-   labels/splits và bốn baseline.
-5. OOF/stacking, News, Intraday, registry, API/Dashboard/MCP thuộc phase sau.
+4. Chỉ sau Owner approval và việc đóng các data/provider gates mới có thể bắt đầu
+   real-data ingestion, acceptance hoặc chuyển governance phase.
+5. Offline labels/features/models, OOF/stacking, candidate metadata và
+   API/Dashboard/MCP đã có source; production acceptance/inference, News và
+   Intraday vẫn chưa được triển khai hoặc kích hoạt.
 
-Không có lệnh collector/training/inference/evaluation trong foundation.
-Không tự chuyển phase từ một test result thành công.
+Không tự chuyển phase từ một test result thành công. Synthetic metrics không
+phải kết quả đầu tư hoặc bằng chứng về model performance trên dữ liệu thật.
 
 

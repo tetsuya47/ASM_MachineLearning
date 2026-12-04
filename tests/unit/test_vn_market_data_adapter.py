@@ -18,6 +18,7 @@ from asm_ml.data.providers import (
     create_vn_market_data_provider,
 )
 from asm_ml.data.providers.vn_market_data_adapter import _VnMarketDataDailyProvider
+from asm_ml.data.validation import ValidationPolicy, validate_records
 
 
 _NOW = datetime(2026, 12, 2, 3, 0, tzinfo=timezone.utc)
@@ -198,72 +199,68 @@ def test_rejects_unknown_symbol_before_source_call(symbols):
     assert source.calls == []
 
 
-def test_rejects_out_of_range_and_duplicate_dates():
+def _validate(records):
+    return validate_records(records, policy=ValidationPolicy(
+        allowed_tickers=frozenset({"HPG"}),
+        allowed_provider_ids=frozenset({"dnse_vn_market_data"}),
+    ), provider_status=ProviderStatus.AVAILABLE)
+
+
+def test_retains_out_of_range_and_duplicate_dates_for_rejection_evidence():
     source = FakeSource({"HPG": [_row(day="2026-10-31")]})
-    provider = _factory("dnse_vn_market_data", source)
-    with pytest.raises(ProviderError) as out_of_range:
-        provider.fetch_daily(_request())
-    assert out_of_range.value.code == "VN_MARKET_DATA_DATE_OUT_OF_RANGE"
-
-    source = FakeSource({"HPG": [_row(), _row()]})
-    provider = _factory("dnse_vn_market_data", source)
-    with pytest.raises(ProviderError) as duplicate:
-        provider.fetch_daily(_request())
-    assert duplicate.value.code == "VN_MARKET_DATA_DUPLICATE_DATE"
+    record, = _factory("dnse_vn_market_data", source).fetch_daily(_request()).records
+    assert record.fields["raw_issues"] == ("SOURCE_DATE_OUT_OF_REQUESTED_WINDOW",)
+    assert "SOURCE_SCOPE_REJECTED" in _validate((record,)).quarantine[0].reason_codes
+    records = _factory("dnse_vn_market_data", FakeSource({"HPG": [_row(), _row()]})).fetch_daily(_request()).records
+    assert len(records) == 2 and records[0].record_id != records[1].record_id
+    assert all("DUPLICATE_TICKER_DATE" in item.reason_codes for item in _validate(records).quarantine)
 
 
-@pytest.mark.parametrize("row", [
-    None, "malformed", {"date": "not-a-date"},
-    {**_row(), "open": "invalid"}, {**_row(), "high": True},
-    {**_row(), "close": float("nan")}, {**_row(), "low": Decimal("Infinity")},
-])
-def test_rejects_malformed_rows_dates_and_values(row):
+@pytest.mark.parametrize("row", [None, "malformed"])
+def test_rejects_nonmapping_source_rows(row):
     provider = _factory("dnse_vn_market_data", FakeSource({"HPG": [row]}))
-
     with pytest.raises(ProviderError) as error:
         provider.fetch_daily(_request())
-
     assert error.value.code == "VN_MARKET_DATA_INVALID_RESPONSE"
 
 
-@pytest.mark.parametrize("bad_row", [
-    {**_row(), "high": 8.0},
-    {**_row(), "low": 11.0},
-    {**_row(), "close": -1.0},
+@pytest.mark.parametrize("row,reason", [
+    ({"date": "not-a-date"}, "INVALID_DATE"),
+    ({**_row(), "open": "invalid"}, "NON_NUMERIC_PRICE"),
+    ({**_row(), "high": True}, "NON_NUMERIC_PRICE"),
+    ({**_row(), "close": float("nan")}, "NON_NUMERIC_PRICE"),
+    ({**_row(), "low": Decimal("Infinity")}, "NON_NUMERIC_PRICE"),
+    ({**_row(), "high": 8.0}, "INVALID_OHLC_RELATIONSHIP"),
+    ({**_row(), "low": 11.0}, "INVALID_OHLC_RELATIONSHIP"),
+    ({**_row(), "close": -1.0}, "NON_POSITIVE_PRICE"),
 ])
-def test_rejects_invalid_ohlc_relationships(bad_row):
-    provider = _factory("dnse_vn_market_data", FakeSource({"HPG": [bad_row]}))
-
-    with pytest.raises(ProviderError) as error:
-        provider.fetch_daily(_request())
-
-    assert error.value.code == "VN_MARKET_DATA_INVALID_OHLC"
+def test_invalid_mapping_values_survive_until_validator_quarantine(row, reason):
+    record, = _factory("dnse_vn_market_data", FakeSource({"HPG": [row]})).fetch_daily(_request()).records
+    assert reason in _validate((record,)).quarantine[0].reason_codes
+    for key, value in row.items():
+        actual = record.fields["source_row"][key]
+        assert actual is value or actual == value
 
 
 @pytest.mark.parametrize("field", ["open", "high", "low", "close"])
 @pytest.mark.parametrize("missing", [True, False], ids=["absent", "null"])
-def test_rejects_missing_required_ohlc_fields(field, missing):
+def test_missing_required_ohlc_fields_are_preserved_for_quarantine(field, missing):
     row = _row()
     if missing:
         del row[field]
     else:
         row[field] = None
-    provider = _factory("dnse_vn_market_data", FakeSource({"HPG": [row]}))
-
-    with pytest.raises(ProviderError) as error:
-        provider.fetch_daily(_request())
-
-    assert error.value.code == "VN_MARKET_DATA_MISSING_OHLC"
-    assert provider.status is ProviderStatus.UNVERIFIED
+    record, = _factory("dnse_vn_market_data", FakeSource({"HPG": [row]})).fetch_daily(_request()).records
+    assert (field not in record.fields) if missing else record.fields[field] is None
+    assert "MISSING_OHLC" in _validate((record,)).quarantine[0].reason_codes
 
 
-def test_preserves_missing_volume_as_none_without_filling():
+def test_preserves_missing_volume_without_filling_or_conflating_null():
     row = _row()
     del row["volume"]
-    provider = _factory("dnse_vn_market_data", FakeSource({"HPG": [row]}))
-    record = provider.fetch_daily(_request()).records[0]
-
-    assert record.fields["volume"] is None
+    record, = _factory("dnse_vn_market_data", FakeSource({"HPG": [row]})).fetch_daily(_request()).records
+    assert "volume" not in record.fields and "volume" not in record.fields["source_row"]
+    assert "MISSING_VOLUME" in _validate((record,)).quarantine[0].reason_codes
 
 
 def test_enforces_output_record_limit():

@@ -134,6 +134,14 @@ def test_security_contract_v2_rejects_unverified_or_invalid_metadata(changes):
         synthetic_security_normalized(**changes)
 
 
+@pytest.mark.parametrize("currency", [None, [], {}, set(), ("VND",), True, 123])
+def test_security_contract_v2_rejects_wrong_currency_types_with_stable_error(currency):
+    with pytest.raises(ContractError) as error:
+        synthetic_security_normalized(currency=currency)
+    assert error.value.code == "INVALID_CURRENCY"
+    assert error.value.field == "currency"
+
+
 def test_quarantine_retains_raw_reference_and_structured_reasons():
     raw = RawMarketRecord("synthetic-bad", {"close": None}, synthetic_provenance())
     issue = DataQualityIssue(
