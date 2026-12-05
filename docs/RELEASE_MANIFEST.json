@@ -1,0 +1,115 @@
+{
+  "manifest_schema_version": "1.0.0",
+  "project": "ASM_MachineLearning",
+  "project_version_declared": "0.1.0",
+  "checkpoint_date": "2026-12-05",
+  "release_class": "OFFLINE_SOFTWARE_VERIFICATION_ONLY",
+  "release_status": "NOT_A_PRODUCTION_RELEASE",
+  "source_revision": null,
+  "api_version": "v1",
+  "python_target": ">=3.12,<3.13",
+  "environment": {
+    "platform_tested": "Windows",
+    "python_tested": "3.12.10",
+    "environment_name": ".venv-interfaces",
+    "lockfile_status": "NO_APPROVED_PRODUCTION_LOCK",
+    "package_extras_declared": {
+      "api": {
+        "fastapi": "0.165.0",
+        "pydantic": "2.14.4",
+        "starlette": "1.10.0",
+        "uvicorn": "0.55.0"
+      },
+      "dashboard": {
+        "streamlit": "1.68.0"
+      },
+      "mcp": {
+        "mcp": "2.3.0",
+        "pydantic": "2.14.4",
+        "starlette": "1.10.0",
+        "uvicorn": "0.55.0"
+      }
+    },
+    "frontend_requirements_are_separate": true,
+    "combined_frontend_core_environment": "INCOMPATIBLE_DECLARED_FASTAPI_STARLETTE_UVICORN_RANGES"
+  },
+  "components": {
+    "fastapi": {
+      "implementation": "IMPLEMENTED_OFFLINE_METADATA_AND_BLOCKED_DAILY_REQUESTS",
+      "production_inference": "BLOCKED",
+      "market_data_routes": "NOT_IMPLEMENTED"
+    },
+    "mcp": {
+      "implementation": "IMPLEMENTED_12_BOUNDED_TOOLS_STDIO_TRUSTED_HOST",
+      "external_authentication": "NOT_IMPLEMENTED"
+    },
+    "dashboard": {
+      "core_console": "IMPLEMENTED_OFFLINE_STREAMLIT_METADATA_UI",
+      "dash_market_ui": "SYNTHETIC_DEMO_DEFAULT",
+      "core_rest_market_integration": "BLOCKED_CONTRACT_MISMATCH"
+    },
+    "evaluation": {
+      "offline_synthetic_and_prospective_software": "IMPLEMENTED",
+      "real_market_performance_acceptance": "BLOCKED"
+    },
+    "realtime": "NOT_IMPLEMENTED",
+    "intraday": "OFFLINE_CONTRACTS_ONLY_NO_PROVIDER_OR_MODEL"
+  },
+  "governance": {
+    "data_readiness": "NOT_READY",
+    "phase_1": "PARTIAL",
+    "phase_2": "NO",
+    "selected_provider_id": null,
+    "real_readiness_eligible": false,
+    "real_dataset_acceptance": "NOT_VERIFIABLE",
+    "runtime_gate": "BLOCKED",
+    "production_deployment": "NOT_APPROVED"
+  },
+  "verification": {
+    "external_providers_called": false,
+    "credentials_used": false,
+    "data_processed_accessed": false,
+    "live_market_data_used": false,
+    "production_model_loaded": false,
+    "pytest_runs": [
+      {
+        "scope": "18 explicitly selected API, MCP, dashboard, evaluation, framework and Phase 6 offline workflow files",
+        "passed": 710,
+        "failed": 0,
+        "skipped": 0,
+        "exit_code": 0,
+        "duration_seconds": 433.47
+      },
+      {
+        "scope": "8 explicitly selected Daily OOF/stacking and Intraday offline contract/unit files",
+        "passed": 387,
+        "failed": 0,
+        "skipped": 0,
+        "exit_code": 0,
+        "duration_seconds": 22.59
+      }
+    ],
+    "test_method": "in_process_synthetic_scoped_pytest_with_repository_isolation_guard"
+  },
+  "artifacts": {
+    "production_model_artifact": null,
+    "real_market_dataset": null,
+    "deployment_image": null,
+    "signed_release": null
+  },
+  "decision_required_before_production": [
+    "formal Phase 6 Owner review and Phase 7/8 scope acceptance",
+    "provider permission, mapping, operational bounds, coverage and data acceptance",
+    "approved model acceptance, artifact registry/promotion and runtime gate policy",
+    "authentication, identity, shared state and deployment topology",
+    "approved unified dependency lock and release/deployment procedure",
+    "authorized real 20-session prospective evaluation"
+  ],
+  "references": [
+    "docs/PHASE_7_REPORT.md",
+    "docs/PHASE_8_REPORT.md",
+    "docs/RELEASE_GUIDE.md",
+    "docs/API_CONTRACT.md",
+    "docs/MCP_CONTRACT.md"
+  ]
+}
