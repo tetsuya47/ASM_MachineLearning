@@ -16,6 +16,7 @@ asm-ml-mcp = "asm_ml.mcp.server:main"
 
 [project.optional-dependencies]
 test = ["pytest>=8,<10"]
+realtime = ["websockets>=13,<16"]
 analysis = [
     "pandas>=2.2,<4",
     "numpy>=1.26,<3",
