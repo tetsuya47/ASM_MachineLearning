@@ -1,0 +1,19 @@
+# Proposed framework pins; not installed.
+fastapi==0.165.0
+pydantic==2.14.4
+starlette==1.10.0
+uvicorn==0.55.0
+streamlit==1.68.0
+mcp==2.3.0
+
+# Existing test/analysis versions reproduced in an isolated environment, no upgrades.
+pytest==9.2.0
+httpx==0.29.0
+numpy==2.5.4
+pandas==3.1.1
+scikit-learn==1.9.1
+scipy==1.18.1
+joblib==1.6.0
+threadpoolctl==3.8.0
+packaging==26.3
+tzdata==2026.6

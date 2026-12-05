@@ -17,7 +17,11 @@ Trạng thái quản trị vẫn là **Phase 1 `PARTIAL`**, **Phase 2 `NO`**, Da
 real dataset acceptance `NOT_VERIFIABLE` và production inference `BLOCKED`.
 Không provider nào được chọn hoặc xác minh. Chưa có real-data collection,
 real-data acceptance, accepted production model, live inference, News Intelligence
-pipeline hay Intraday model. Phase 2 chưa bắt đầu. Xem
+pipeline hay Intraday model. Owner đã cho phép triển khai riêng Daily Data
+Pipeline offline của Phase 2; phạm vi, kết quả kiểm thử và giới hạn được
+tập trung tại [`docs/PHASE_2_REPORT.md`](docs/PHASE_2_REPORT.md). Quyền này
+không mở real-data hoặc production gates. Daily Modeling offline và kết quả
+Phase 3 được ghi tại [`docs/PHASE_3_REPORT.md`](docs/PHASE_3_REPORT.md). Xem
 [`docs/FINAL_HANDOFF.md`](docs/FINAL_HANDOFF.md) để cài đặt, chạy các offline
 interfaces và chuyển tiếp integration boundary; xem
 [`docs/PHASE_1_COMPLETION_REPORT.md`](docs/PHASE_1_COMPLETION_REPORT.md) và

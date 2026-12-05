@@ -275,6 +275,12 @@ class ModelKind(str, Enum):
     RANDOM_FOREST = "random_forest"
 
 
+class SupplementalModelKind(str, Enum):
+    """Offline comparison candidates outside the fixed four-model ensemble."""
+
+    GRADIENT_BOOSTING = "gradient_boosting"
+
+
 @dataclass(frozen=True, slots=True)
 class TrainingConfig:
     seed: int = 42
@@ -303,9 +309,38 @@ def _checked_training_config(value):
 
 
 @dataclass(frozen=True, slots=True)
+class GradientBoostingConfig:
+    seed: int = 42
+    n_estimators: int = 32
+    max_depth: int = 3
+    learning_rate: float = 0.1
+    min_samples_leaf: int = 1
+    schema_version: str = "1.0.0"
+
+    def __post_init__(self):
+        if self.schema_version != "1.0.0":
+            raise ContractError("INVALID_TRAINING_CONFIG", "Unsupported Gradient Boosting configuration version.")
+        bounds = {"seed": (0, 2**32 - 1), "n_estimators": (1, 512),
+                  "max_depth": (1, 64), "min_samples_leaf": (1, 1000)}
+        for name, (low, high) in bounds.items():
+            value = getattr(self, name)
+            if type(value) is not int or not low <= value <= high:
+                raise ContractError("INVALID_TRAINING_CONFIG", "Gradient Boosting settings must be bounded integers.", field=name)
+        rate = self.learning_rate
+        if type(rate) not in (int, float) or not 0 < rate <= 1 or not isfinite(rate):
+            raise ContractError("INVALID_TRAINING_CONFIG", "Learning rate must be finite and in (0, 1].", field="learning_rate")
+
+
+def _checked_gradient_boosting_config(value):
+    if type(value) is not GradientBoostingConfig:
+        raise ContractError("INVALID_TRAINING_CONFIG", "The exact Gradient Boosting configuration contract is required.")
+    return replace(value)
+
+
+@dataclass(frozen=True, slots=True)
 class ModelManifest:
     model_id: str
-    model_kind: ModelKind
+    model_kind: ModelKind | SupplementalModelKind
     model_version: str
     run_id: str
     feature_version: str
@@ -313,7 +348,7 @@ class ModelManifest:
     train_digest: str
     panel_digest: str
     dataset_id: str
-    config: TrainingConfig
+    config: TrainingConfig | GradientBoostingConfig
     train_keys: tuple[tuple[str, date], ...]
     trained_through: datetime
     target_end_session: date
@@ -329,15 +364,19 @@ class ModelManifest:
     @training_validation_scope
     def __post_init__(self):
         object.__setattr__(self, "lineage", _checked_lineage(self.lineage))
-        if (not isinstance(self.model_kind, ModelKind) or self.model_id != "asm_daily_" + self.model_kind.value
-                or self.model_version != "1.0.0" or type(self.config) is not TrainingConfig
+        mandatory = type(self.model_kind) is ModelKind and type(self.config) is TrainingConfig
+        supplemental = (self.model_kind is SupplementalModelKind.GRADIENT_BOOSTING
+                        and type(self.config) is GradientBoostingConfig)
+        if (not (mandatory or supplemental) or self.model_id != "asm_daily_" + self.model_kind.value
+                or self.model_version != "1.0.0"
                 or not isinstance(self.feature_version, str) or not self.feature_version.strip()
                 or not isinstance(self.dataset_id, str) or not self.dataset_id.strip()
                 or not isinstance(self.run_id, str) or not self.run_id.strip() or len(self.run_id) > 128
                 or not all(_digest(value) for value in (self.schema_digest, self.train_digest, self.panel_digest))
                 or not _aware(self.trained_through) or type(self.target_end_session) is not date):
             raise ContractError("INVALID_MODEL_MANIFEST", "A versioned synthetic candidate needs explicit training and schema bindings.")
-        object.__setattr__(self, "config", _checked_training_config(self.config))
+        object.__setattr__(self, "config", (_checked_training_config(self.config) if mandatory
+                                            else _checked_gradient_boosting_config(self.config)))
         keys = self.train_keys
         if (not isinstance(keys, (tuple, list)) or not keys
                 or any(not isinstance(key, tuple) or len(key) != 2 or not isinstance(key[0], str)
@@ -595,5 +634,64 @@ def fit_asm_candidates(train: DatasetPartition, *, run_id: str,
     return MappingProxyType({kind: fit_daily_candidate(train, kind, run_id=run_id, config=config) for kind in ModelKind})
 
 
+@training_validation_scope
+def fit_gradient_boosting_candidate(
+    train: DatasetPartition, *, run_id: str,
+    config: GradientBoostingConfig | None = None,
+) -> OfflineCandidate:
+    """Fit the supplemental Daily candidate on synthetic outer Train only.
+
+    The four-model ASM/OOF factory remains unchanged. No early stopping or
+    random validation split is used; preprocessing fits only supplied Train.
+    """
+    _synthetic_partition(train)
+    if train.role is not Partition.TRAIN or any(sample.origin_partition is not Partition.TRAIN for sample in train.samples):
+        raise ContractError("OUTER_HOLDOUT_TRAINING_FORBIDDEN", "Only outer Train samples may fit a candidate.")
+    config = GradientBoostingConfig() if config is None else config
+    if (type(config) is not GradientBoostingConfig or not isinstance(run_id, str)
+            or not run_id.strip() or len(run_id) > 128):
+        raise ContractError("INVALID_TRAINING_CONFIG", "A fixed Gradient Boosting configuration and bounded run identifier are required.")
+    config = _checked_gradient_boosting_config(config)
+    if {sample.target for sample in train.samples} != {0, 1}:
+        raise ContractError("TRAIN_REQUIRES_TWO_CLASSES", "Training must contain both binary outcomes.")
+    if any(all(sample.values[index] is None for sample in train.samples) for index in range(len(train.feature_names))):
+        raise ContractError("ALL_MISSING_TRAIN_FEATURE", "Every feature needs at least one observed training value for median imputation.")
+    boundary = _training_boundary_evidence(train)
+    _require_training_boundary(_checked_lineage(train.lineage), boundary.trained_through,
+                               evidence=boundary, partition_digest=train.content_digest,
+                               keys=tuple(sample.key for sample in train.samples))
+    (np, sklearn, convergence, imputer, scaler, pipeline, *_) = _runtime()
+    try:
+        from sklearn.ensemble import GradientBoostingClassifier
+    except ImportError:
+        raise ContractError("ML_DEPENDENCY_UNAVAILABLE", "Installed scikit-learn Gradient Boosting is required for this offline candidate.") from None
+    estimator = GradientBoostingClassifier(
+        loss="log_loss", n_estimators=config.n_estimators, max_depth=config.max_depth,
+        learning_rate=config.learning_rate, min_samples_leaf=config.min_samples_leaf,
+        random_state=config.seed, n_iter_no_change=None, subsample=1.0,
+    )
+    fitted = pipeline([("imputer", imputer(strategy="median")), ("scaler", scaler()), ("model", estimator)])
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", convergence)
+            warnings.simplefilter("error", RuntimeWarning)
+            fitted.fit(_matrix(train, np), np.asarray([sample.target for sample in train.samples], dtype=int))
+    except convergence:
+        raise ContractError("MODEL_NOT_CONVERGED", "The offline model did not converge under the declared iteration limit.") from None
+    except (ValueError, TypeError, OverflowError, FloatingPointError, RuntimeError, RuntimeWarning):
+        raise ContractError("MODEL_TRAINING_FAILED", "The offline model could not fit the supplied training partition.") from None
+    kind = SupplementalModelKind.GRADIENT_BOOSTING
+    manifest = ModelManifest(
+        "asm_daily_" + kind.value, kind, "1.0.0", run_id, train.feature_version,
+        train.schema_digest, train.content_digest, train.panel_digest, train.dataset_id, config,
+        tuple(sample.key for sample in train.samples), boundary.trained_through,
+        max(sample.target_end_session for sample in train.samples), train.series_identities,
+        {"numpy": np.__version__, "scikit-learn": sklearn.__version__},
+        lineage=train.lineage, training_evidence=boundary,
+    )
+    return OfflineCandidate(manifest, fitted, train.feature_names, _token=_CANDIDATE_TOKEN)
+
+
 __all__ = ["ModelKind", "TrainingConfig", "TrainingBoundaryEvidence", "ModelManifest", "PredictionRow", "PredictionBatch",
-           "OfflineCandidate", "fit_daily_candidate", "fit_asm_candidates"]
+           "OfflineCandidate", "fit_daily_candidate", "fit_asm_candidates",
+           "SupplementalModelKind", "GradientBoostingConfig", "fit_gradient_boosting_candidate"]
