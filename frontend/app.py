@@ -23,7 +23,13 @@ app.index_string = app.index_string.replace("<html>", '<html lang="vi">').replac
 app.index_string = app.index_string.replace("{%metas%}", '''{%metas%}
 <meta name="theme-color" content="#ffffff">
 <script>try{if(localStorage.getItem('asm-appearance-version')!=='2'){localStorage.setItem('theme-store','"light"');localStorage.setItem('asm-appearance-version','2')}}catch(e){}</script>''')
-_TOP_NAV = [("Phân tích cổ phiếu", "/", "chart"), ("Thị trường", "/thi-truong", "market"), ("Dữ liệu & dự án", "/du-lieu", "layers")]
+_TOP_NAV = [
+    ("Thị trường", "/", "market"),
+    ("Bảng giá", "/bang-gia", "market"),
+    ("Phân tích cổ phiếu", "/phan-tich", "chart"),
+    ("Quản lý vốn", "/quan-ly-von", "layers"),
+    ("Dữ liệu & dự án", "/du-lieu", "layers"),
+]
 _SEARCH_OPTIONS = [{"label": f"{m['ticker']} · {m['name']}", "value": m["ticker"]} for m in TARGET_TICKERS]
 _INDEX_LABELS = {"VNINDEX": "VN-INDEX", "VN30": "VN30", "VN100": "VN100", "HNXINDEX": "HNX-INDEX", "HNX30": "HNX30", "HNXUPCOMINDEX": "UPCOM"}
 
@@ -38,9 +44,25 @@ def _nav_links(prefix):
             for label, href, icon in _TOP_NAV]
 
 
+def _is_market_open_now() -> bool:
+    try:
+        service, _ = get_market_service()
+        return bool(service.get_health().get("is_market_open", False))
+    except Exception:
+        return False
+
+
 def _build_layout():
     _, config = get_market_service()
-    mode_label = "Dữ liệu minh họa" if config.use_mock else "Dữ liệu từ API"
+    if config.data_source == "dnse":
+        mode_label = "Dữ liệu thực DNSE (Real-time)"
+        badge_text = "DNSE Live"
+    elif config.use_mock:
+        mode_label = "Dữ liệu minh họa"
+        badge_text = "Bản demo"
+    else:
+        mode_label = "Dữ liệu từ API"
+        badge_text = "API"
     brand = dcc.Link([
         html.Img(src="/assets/mark.svg", alt="", className="brand-mark"),
         html.Div([html.Span(["Stock", html.Span("Insight", className="brand-light")], className="brand-name"),
@@ -64,7 +86,7 @@ def _build_layout():
                 dcc.Dropdown(id="global-ticker-jump", options=_SEARCH_OPTIONS, placeholder="Tìm mã cổ phiếu…", clearable=True),
                 html.Kbd("Ctrl K", className="search-shortcut"),
             ], className="asm-global-search", role="search"),
-            html.Span([html.Span(className="status-dot"), "Bản demo" if config.use_mock else "API"], id="header-mode-badge", className="asm-mode-pill", title=mode_label),
+            html.Span([html.Span(className="status-dot"), html.Span(badge_text, id="header-mode-label")], id="header-mode-badge", className="asm-mode-pill", title=mode_label),
             html.Button(_icon("moon"), id="theme-toggle-btn-desktop", className="asm-icon-button", title="Đổi giao diện sáng / tối", **{"aria-label": "Chuyển giao diện sáng tối"}),
             html.Button(_icon("moon"), id="theme-toggle-btn", className="asm-mobile-theme", title="Đổi giao diện sáng / tối", **{"aria-label": "Chuyển giao diện sáng tối"}),
             html.Div(id="header-account", className="v3-header-account"),
@@ -76,8 +98,10 @@ def _build_layout():
         dcc.Store(id="watchlist-store", storage_type="local", data=["HPG", "VCB", "VIC"]),
         dcc.Store(id="selected-ticker-store", storage_type="session", data="HPG"),
         dcc.Store(id="analysis-tab-store", storage_type="session", data="tab-overview"),
-        dcc.Store(id="prediction-history-store", storage_type="session", data=[]),
+        dcc.Store(id="prediction-history-store", storage_type="local", data=[]),
         dcc.Store(id="auth-refresh-store", storage_type="memory", data=0),
+        dcc.Store(id="live-data-tick-store", storage_type="memory", data=0),
+        dcc.Interval(id="realtime-refresh-interval", interval=10_000, n_intervals=0, disabled=not _is_market_open_now()),
         html.A("Chuyển đến nội dung", href="#main-content", className="skip-link"),
         drawer, header,
         html.Div(id="account-global-feedback", role="status", **{"aria-live": "polite"}),
@@ -95,13 +119,21 @@ def _build_layout():
     ])
 
 
-@callback(Output("global-market-tape", "children"), Input("url", "pathname"))
-def _market_tape(_pathname):
+@callback(
+    Output("global-market-tape", "children"),
+    Output("realtime-refresh-interval", "disabled"),
+    Input("url", "pathname"),
+    Input("realtime-refresh-interval", "n_intervals"),
+    Input("live-data-tick-store", "data"),
+)
+def _market_tape(_pathname, _n_intervals, _live_tick=0):
     service, _ = get_market_service()
     try:
-        items = service.get_market_latest().get("items", [])
+        market = service.get_market_latest()
+        items = market.get("items", [])
+        is_open = bool(market.get("is_market_open", False))
     except Exception:
-        return html.Span("Chưa tải được chỉ số thị trường", className="asm-meta-label")
+        return html.Span("Chưa tải được chỉ số thị trường", className="asm-meta-label"), True
     tape = []
     for item in items:
         change = item.get("change_pct")
@@ -112,7 +144,7 @@ def _market_tape(_pathname):
             html.Span(format_index(item.get("close")), className="tape-value"),
             html.Span(["↗ " if (change or 0) > 0 else "↘ " if (change or 0) < 0 else "— ", percent], className=f"tape-change {trend}"),
         ], className="tape-item"))
-    return tape
+    return tape, (not is_open)
 
 
 app.layout = _build_layout
@@ -122,17 +154,22 @@ app.layout = _build_layout
     Output("url", "pathname", allow_duplicate=True),
     Output("analysis-tab-store", "data", allow_duplicate=True),
     Input("url", "pathname"),
-    prevent_initial_call=True,
+    prevent_initial_call="initial_duplicate",
 )
 def _map_legacy_routes(pathname: str | None):
+    if pathname == "/thi-truong":
+        return "/", dash.no_update
     if pathname == "/stock-detail":
-        return "/", "tab-history"
+        return "/phan-tich", "tab-history"
     if pathname == "/prediction":
-        return "/", "tab-ml"
+        return "/phan-tich", "tab-ml"
     if pathname == "/model-comparison":
-        return "/", "tab-eval"
+        return "/phan-tich", "tab-eval"
     if pathname == "/project-info":
         return "/du-lieu", dash.no_update
+    known_paths = {p.get("path") for p in dash.page_registry.values() if p.get("path")}
+    if pathname and pathname not in known_paths:
+        return "/", dash.no_update
     return dash.no_update, dash.no_update
 
 
@@ -164,8 +201,10 @@ def _toggle_mobile_drawer(n_clicks: int | None, _pathname: str, is_open: bool):
 )
 def _highlight_active_nav(pathname: str | None, top_ids: list[dict], drawer_ids: list[dict]):
     current = pathname or "/"
-    if current in {"/stock-detail", "/prediction", "/model-comparison"}:
+    if current == "/thi-truong":
         current = "/"
+    elif current in {"/stock-detail", "/prediction", "/model-comparison"}:
+        current = "/phan-tich"
     elif current == "/project-info":
         current = "/du-lieu"
     top_cls = ["asm-top-link active" if item["href"] == current else "asm-top-link" for item in top_ids]
@@ -176,13 +215,14 @@ def _highlight_active_nav(pathname: str | None, top_ids: list[dict], drawer_ids:
 @callback(
     Output("selected-ticker-store", "data", allow_duplicate=True),
     Output("url", "pathname", allow_duplicate=True),
+    Output("global-ticker-jump", "value"),
     Input("global-ticker-jump", "value"),
     prevent_initial_call=True,
 )
 def _jump_to_stock_analysis(ticker: str | None):
     if not ticker:
-        return dash.no_update, dash.no_update
-    return ticker, "/"
+        return dash.no_update, dash.no_update, dash.no_update
+    return ticker, "/phan-tich", None
 
 
 @callback(
@@ -213,11 +253,15 @@ def _apply_theme_class(theme: str | None):
 @callback(
     Output("topbar-session-info", "children"),
     Input("url", "pathname"),
+    Input("realtime-refresh-interval", "n_intervals"),
 )
-def _update_topbar_session(_pathname: str):
+def _update_topbar_session(_pathname: str, _n_intervals: int):
     service, _ = get_market_service()
     try:
         stocks = service.get_stocks()
+        updated = stocks.get("updated_at")
+        if updated and not stocks.get("is_mock"):
+            return updated
         return f"Phiên: {format_date_vi(stocks.get('session_date'))}"
     except Exception:
         return "Phiên: Chưa tải được"

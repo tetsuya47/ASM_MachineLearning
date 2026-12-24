@@ -10,7 +10,8 @@ from pathlib import Path
 from typing import Any
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
-_UNIVERSE_PATH = _PROJECT_ROOT / "configs" / "universe.json"
+_REPO_ROOT = _PROJECT_ROOT.parent
+_CANONICAL_UNIVERSE_PATH = _REPO_ROOT / "configs" / "universe.yaml"
 
 _STOCK_METADATA: dict[str, tuple[str, str]] = {
     "VIC": ("Tập đoàn Vingroup", "Bất động sản"),
@@ -30,12 +31,20 @@ MODEL_NAMES: list[str] = [
     "K-Nearest Neighbors (KNN)",
     "Decision Tree",
     "Random Forest",
+    "Gradient Boosting",
+    "OOF Stacking (Meta-Model)",
+]
+
+HORIZON_OPTIONS: list[dict[str, str]] = [
+    {"label": "1 phiên kế tiếp (Chuẩn ASM)", "value": "1d"},
+    {"label": "1 tuần · 5 phiên (Mở rộng)", "value": "5d"},
+    {"label": "1 tháng · 20 phiên (Mở rộng)", "value": "20d"},
 ]
 
 
 def load_universe() -> tuple[list[dict[str, str]], list[str]]:
-    """Load 10 target stocks and 6 market indices from configs/universe.json."""
-    with _UNIVERSE_PATH.open("r", encoding="utf-8") as fh:
+    """Load 10 target stocks and 6 market indices from canonical configs/universe.yaml."""
+    with _CANONICAL_UNIVERSE_PATH.open("r", encoding="utf-8") as fh:
         data = json.load(fh)
     stocks: list[dict[str, str]] = []
     indices: list[str] = []
@@ -63,14 +72,31 @@ class ServiceConfig:
 
     use_mock: bool
     api_base_url: str
+    data_source: str = "dnse"
 
 
 def get_service_config() -> ServiceConfig:
-    """Load USE_MOCK and API_BASE_URL from environment without secrets."""
-    raw_mock = os.getenv("USE_MOCK", "true").strip().lower()
-    use_mock = raw_mock not in {"0", "false", "no", "off"}
-    api_base_url = os.getenv("API_BASE_URL", "http://localhost:8000").strip().rstrip("/")
-    return ServiceConfig(use_mock=use_mock, api_base_url=api_base_url)
+    """Load DATA_SOURCE, USE_MOCK and API_BASE_URL from environment without secrets.
+
+    Production always defaults to real DNSE data ('dnse') and NEVER silently falls
+    back to mock data when DNSE stores or credentials are unavailable. Mock mode
+    is enabled ONLY when explicitly requested (e.g. isolated automated tests).
+    """
+    raw_source = os.getenv("DATA_SOURCE", "").strip().lower()
+    raw_mock = os.getenv("USE_MOCK")
+    api_base_url = os.getenv("API_BASE_URL", "http://127.0.0.1:8050").strip().rstrip("/")
+
+    if raw_source in {"dnse", "api", "mock"}:
+        return ServiceConfig(
+            use_mock=(raw_source == "mock"),
+            api_base_url=api_base_url,
+            data_source=raw_source,
+        )
+    if raw_mock is not None:
+        use_mock = raw_mock.strip().lower() in {"1", "true", "yes", "on"}
+        source = "mock" if use_mock else "dnse"
+        return ServiceConfig(use_mock=use_mock, api_base_url=api_base_url, data_source=source)
+    return ServiceConfig(use_mock=False, api_base_url=api_base_url, data_source="dnse")
 
 
 class MarketServiceBase(ABC):

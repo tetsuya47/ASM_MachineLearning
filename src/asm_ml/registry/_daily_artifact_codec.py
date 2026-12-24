@@ -12,13 +12,16 @@ from asm_ml.core.errors import ContractError
 
 
 _VERSION = "1.0.0"
+_SUPPORTED_VERSIONS = ("1.0.0", "1.1.0")
 _MAX_ELEMENTS = 2_000_000
 _MAX_NODES = 100_000
 _MAX_FEATURES = 512
-_KINDS = ("logistic_regression", "knn", "decision_tree", "random_forest", "gradient_boosting")
-_DTYPES = ("float64", "float32", "int64", "int32", "uint8")
+_KINDS = ("logistic_regression", "knn", "decision_tree", "random_forest", "gradient_boosting", "extra_trees", "hist_gradient_boosting")
+_DTYPES = ("float64", "float32", "int64", "int32", "uint32", "uint8")
 _NODE_FIELDS = ("left_child", "right_child", "feature", "threshold", "impurity",
                 "n_node_samples", "weighted_n_node_samples", "missing_go_to_left")
+_HGB_NODE_FIELDS = ("value", "count", "feature_idx", "num_threshold", "missing_go_to_left",
+                    "left", "right", "gain", "depth", "is_leaf", "bin_threshold", "is_categorical", "bitset_idx")
 
 
 def _bad(message="The artifact contains invalid or unsupported fitted state."):
@@ -34,7 +37,9 @@ def _imports():
         from sklearn.linear_model import LogisticRegression
         from sklearn.neighbors import KNeighborsClassifier, KDTree, BallTree
         from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor, _tree
-        from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+        from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier, ExtraTreesClassifier, HistGradientBoostingClassifier
+        from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
+        from sklearn.ensemble._hist_gradient_boosting.predictor import TreePredictor
         from sklearn.dummy import DummyClassifier
         from sklearn._loss.loss import HalfBinomialLoss
     except ImportError:
@@ -42,7 +47,8 @@ def _imports():
     return (np, Pipeline, SimpleImputer, StandardScaler, LogisticRegression,
             KNeighborsClassifier, DecisionTreeClassifier, RandomForestClassifier,
             GradientBoostingClassifier, DecisionTreeRegressor, _tree, KDTree,
-            BallTree, DummyClassifier, HalfBinomialLoss)
+            BallTree, DummyClassifier, HalfBinomialLoss,
+            ExtraTreesClassifier, HistGradientBoostingClassifier, _BinMapper, TreePredictor)
 
 
 def _keys(value, names):
@@ -97,7 +103,7 @@ def _decode_array(value, np, budget, *, shape=None, integer=False):
         _bad()
     if type(data) is not list or len(data) != count:
         _bad()
-    integral = dtype in ("int64", "int32", "uint8")
+    integral = dtype in ("int64", "int32", "uint32", "uint8")
     if integer and not integral:
         _bad()
     if integral:
@@ -133,11 +139,18 @@ def _params_equal(actual, expected):
 
 def _parameters(model, kind, runtime):
     """Validate the exact factories' parameters; encode only permitted variation."""
-    _, _, _, _, logistic, knn, tree, forest, gradient, *_ = runtime
+    _, _, _, _, logistic, knn, tree, forest, gradient, *rest = runtime
+    extra_trees, hist_gb = rest[6], rest[7]
     if kind == "logistic_regression":
         parameters = {"seed": _integer(model.random_state, 0, 2**32 - 1),
                       "max_iter": _integer(model.max_iter, 1, 10_000)}
-        expected = logistic(solver="liblinear", random_state=parameters["seed"], max_iter=parameters["max_iter"])
+        c_val = float(model.C)
+        if _number(c_val, positive=True) > 1000:
+            _bad()
+        if c_val != 1.0:
+            parameters["C"] = c_val
+        expected = logistic(solver="liblinear", random_state=parameters["seed"],
+                            max_iter=parameters["max_iter"], C=model.C)
     elif kind == "knn":
         parameters = {"neighbors": _integer(model.n_neighbors, 1, 1000)}
         expected = knn(n_neighbors=parameters["neighbors"], n_jobs=1)
@@ -145,18 +158,47 @@ def _parameters(model, kind, runtime):
         parameters = {"seed": _integer(model.random_state, 0, 2**32 - 1),
                       "max_depth": _integer(model.max_depth, 1, 64)}
         expected = tree(random_state=parameters["seed"], max_depth=parameters["max_depth"])
-    elif kind == "random_forest":
+    elif kind in ("random_forest", "extra_trees"):
         parameters = {"seed": _integer(model.random_state, 0, 2**32 - 1),
                       "max_depth": _integer(model.max_depth, 1, 64),
                       "estimators": _integer(model.n_estimators, 1, 512)}
-        expected = forest(random_state=parameters["seed"], max_depth=parameters["max_depth"],
-                          n_estimators=parameters["estimators"], n_jobs=1)
+        msl = _integer(model.min_samples_leaf, 1, 1000)
+        if msl != 1 or kind == "extra_trees":
+            parameters["min_samples_leaf"] = msl
+        cls = forest if kind == "random_forest" else extra_trees
+        expected = cls(random_state=parameters["seed"], max_depth=parameters["max_depth"],
+                       n_estimators=parameters["estimators"], min_samples_leaf=msl, n_jobs=1)
+    elif kind == "hist_gradient_boosting":
+        parameters = {
+            "seed": _integer(model.random_state, 0, 2**32 - 1),
+            "max_iter": _integer(model.max_iter, 1, 512),
+            "max_depth": _integer(model.max_depth, 1, 32),
+            "learning_rate": float(model.learning_rate),
+            "min_samples_leaf": _integer(model.min_samples_leaf, 1, 1000),
+            "l2_regularization": float(model.l2_regularization),
+        }
+        if _number(parameters["learning_rate"], positive=True) > 1 or _number(parameters["l2_regularization"]) < 0:
+            _bad()
+        expected = hist_gb(
+            random_state=parameters["seed"],
+            max_iter=parameters["max_iter"],
+            max_depth=parameters["max_depth"],
+            learning_rate=parameters["learning_rate"],
+            min_samples_leaf=parameters["min_samples_leaf"],
+            l2_regularization=parameters["l2_regularization"],
+            early_stopping=bool(model.early_stopping),
+        )
     else:
         parameters = {"seed": _integer(model.random_state, 0, 2**32 - 1),
                       "max_depth": _integer(model.max_depth, 1, 64),
                       "estimators": _integer(model.n_estimators, 1, 512),
                       "learning_rate": model.learning_rate,
                       "min_samples_leaf": _integer(model.min_samples_leaf, 1, 1000)}
+        sub_val = float(model.subsample)
+        if _number(sub_val, positive=True) > 1.0:
+            _bad()
+        if sub_val != 1.0:
+            parameters["subsample"] = sub_val
         # GradientBoostingConfig explicitly accepts integer 1. Preserve that
         # declared scalar type instead of changing it before exact checks.
         if _number(parameters["learning_rate"], positive=True) > 1:
@@ -165,41 +207,67 @@ def _parameters(model, kind, runtime):
                             n_estimators=parameters["estimators"], max_depth=parameters["max_depth"],
                             learning_rate=parameters["learning_rate"],
                             min_samples_leaf=parameters["min_samples_leaf"],
-                            n_iter_no_change=None, subsample=1.0)
+                            n_iter_no_change=None, subsample=model.subsample)
     _params_equal(model.get_params(deep=False), expected.get_params(deep=False))
     return parameters
 
 
 def _new_model(kind, parameters, runtime):
-    _, _, _, _, logistic, knn, tree, forest, gradient, *_ = runtime
-    fields = {
-        "logistic_regression": ("seed", "max_iter"), "knn": ("neighbors",),
-        "decision_tree": ("seed", "max_depth"),
-        "random_forest": ("seed", "max_depth", "estimators"),
-        "gradient_boosting": ("seed", "max_depth", "estimators", "learning_rate", "min_samples_leaf"),
-    }
-    _keys(parameters, fields[kind])
-    # Bounds are checked before constructing any native model or index.
-    for name, value in parameters.items():
-        if name == "learning_rate":
-            if _number(value, positive=True) > 1:
-                _bad()
-        else:
-            high = {"seed": 2**32 - 1, "max_iter": 10_000, "neighbors": 1000,
-                    "max_depth": 64, "estimators": 512, "min_samples_leaf": 1000}[name]
-            _integer(value, 0 if name == "seed" else 1, high)
+    _, _, _, _, logistic, knn, tree, forest, gradient, *rest = runtime
+    extra_trees, hist_gb = rest[6], rest[7]
     if kind == "logistic_regression":
-        return logistic(solver="liblinear", random_state=parameters["seed"], max_iter=parameters["max_iter"])
+        allowed = {"seed", "max_iter", "C"}
+        if not {"seed", "max_iter"}.issubset(parameters) or not set(parameters).issubset(allowed):
+            _bad()
+        seed = _integer(parameters["seed"], 0, 2**32 - 1)
+        max_iter = _integer(parameters["max_iter"], 1, 10_000)
+        c_val = _number(parameters.get("C", 1.0), positive=True)
+        if c_val > 1000:
+            _bad()
+        return logistic(solver="liblinear", random_state=seed, max_iter=max_iter, C=c_val)
     if kind == "knn":
-        return knn(n_neighbors=parameters["neighbors"], n_jobs=1)
+        _keys(parameters, ("neighbors",))
+        return knn(n_neighbors=_integer(parameters["neighbors"], 1, 1000), n_jobs=1)
     if kind == "decision_tree":
-        return tree(random_state=parameters["seed"], max_depth=parameters["max_depth"])
-    if kind == "random_forest":
-        return forest(random_state=parameters["seed"], max_depth=parameters["max_depth"],
-                      n_estimators=parameters["estimators"], n_jobs=1)
-    return gradient(loss="log_loss", random_state=parameters["seed"], max_depth=parameters["max_depth"],
-                    n_estimators=parameters["estimators"], learning_rate=parameters["learning_rate"],
-                    min_samples_leaf=parameters["min_samples_leaf"], n_iter_no_change=None, subsample=1.0)
+        _keys(parameters, ("seed", "max_depth"))
+        return tree(random_state=_integer(parameters["seed"], 0, 2**32 - 1),
+                    max_depth=_integer(parameters["max_depth"], 1, 64))
+    if kind in ("random_forest", "extra_trees"):
+        allowed = {"seed", "max_depth", "estimators", "min_samples_leaf"}
+        if not {"seed", "max_depth", "estimators"}.issubset(parameters) or not set(parameters).issubset(allowed):
+            _bad()
+        seed = _integer(parameters["seed"], 0, 2**32 - 1)
+        max_depth = _integer(parameters["max_depth"], 1, 64)
+        estimators = _integer(parameters["estimators"], 1, 512)
+        msl = _integer(parameters.get("min_samples_leaf", 1), 1, 1000)
+        cls = forest if kind == "random_forest" else extra_trees
+        return cls(random_state=seed, max_depth=max_depth, n_estimators=estimators, min_samples_leaf=msl, n_jobs=1)
+    if kind == "hist_gradient_boosting":
+        _keys(parameters, ("seed", "max_iter", "max_depth", "learning_rate", "min_samples_leaf", "l2_regularization"))
+        seed = _integer(parameters["seed"], 0, 2**32 - 1)
+        max_iter = _integer(parameters["max_iter"], 1, 512)
+        max_depth = _integer(parameters["max_depth"], 1, 32)
+        lr = _number(parameters["learning_rate"], positive=True)
+        msl = _integer(parameters["min_samples_leaf"], 1, 1000)
+        l2 = _number(parameters["l2_regularization"])
+        if lr > 1 or l2 < 0:
+            _bad()
+        return hist_gb(random_state=seed, max_iter=max_iter, max_depth=max_depth,
+                       learning_rate=lr, min_samples_leaf=msl, l2_regularization=l2, early_stopping=False)
+    allowed = {"seed", "max_depth", "estimators", "learning_rate", "min_samples_leaf", "subsample"}
+    if not {"seed", "max_depth", "estimators", "learning_rate", "min_samples_leaf"}.issubset(parameters) or not set(parameters).issubset(allowed):
+        _bad()
+    seed = _integer(parameters["seed"], 0, 2**32 - 1)
+    max_depth = _integer(parameters["max_depth"], 1, 64)
+    estimators = _integer(parameters["estimators"], 1, 512)
+    lr = _number(parameters["learning_rate"], positive=True)
+    msl = _integer(parameters["min_samples_leaf"], 1, 1000)
+    sub = _number(parameters.get("subsample", 1.0), positive=True)
+    if lr > 1 or sub > 1.0:
+        _bad()
+    return gradient(loss="log_loss", random_state=seed, max_depth=max_depth,
+                    n_estimators=estimators, learning_rate=lr,
+                    min_samples_leaf=msl, n_iter_no_change=None, subsample=sub)
 
 
 def _tree_payload(tree, feature_count, classes, runtime, budget):
@@ -288,9 +356,9 @@ def _encode_model(model, kind, feature_count, runtime, budget):
             or not np.array_equal(model.classes_, (0, 1))):
         _bad()
     parameters = _parameters(model, kind, runtime)
-    if kind in ("decision_tree", "random_forest", "gradient_boosting") and model.n_classes_ != 2:
+    if kind in ("decision_tree", "random_forest", "gradient_boosting", "extra_trees") and model.n_classes_ != 2:
         _bad()
-    if kind in ("decision_tree", "random_forest") and model.n_outputs_ != 1:
+    if kind in ("decision_tree", "random_forest", "extra_trees") and model.n_outputs_ != 1:
         _bad()
     result = {"parameters": parameters}
     if kind == "logistic_regression":
@@ -313,14 +381,23 @@ def _encode_model(model, kind, feature_count, runtime, budget):
                       y=_encode_array(model._y, np, budget))
     elif kind == "decision_tree":
         result["tree"] = _tree_payload(model.tree_, feature_count, 2, runtime, budget)
-    elif kind == "random_forest":
+    elif kind in ("random_forest", "extra_trees"):
         if type(model.estimators_) is not list or len(model.estimators_) != parameters["estimators"]:
             _bad()
         result["trees"] = []
         for estimator in model.estimators_:
-            if type(estimator) is not runtime[6]:
-                _bad()
             result["trees"].append(_tree_payload(estimator.tree_, feature_count, 2, runtime, budget))
+    elif kind == "hist_gradient_boosting":
+        if model.n_trees_per_iteration_ != 1 or len(model._predictors) < 1:
+            _bad()
+        result["baseline"] = _encode_array(np.asarray(model._baseline_prediction, dtype=np.float64), np, budget)
+        result["predictors"] = []
+        for iter_preds in model._predictors:
+            pred = iter_preds[0]
+            nodes = pred.nodes
+            result["predictors"].append({
+                "nodes": {name: _encode_array(np.asarray(nodes[name]), np, budget) for name in _HGB_NODE_FIELDS},
+            })
     else:
         if (type(model._loss) is not runtime[14] or type(model.init_) is not runtime[13]
                 or model.init_.strategy != "prior" or model.init_._strategy != "prior"
@@ -343,7 +420,9 @@ def _decode_model(payload, kind, feature_count, runtime, budget):
     np = runtime[0]
     fields = {"logistic_regression": ("coef", "intercept", "n_iter"),
               "knn": ("fit_method", "X", "y"), "decision_tree": ("tree",),
-              "random_forest": ("trees",), "gradient_boosting": ("prior", "trees")}
+              "random_forest": ("trees",), "extra_trees": ("trees",),
+              "hist_gradient_boosting": ("baseline", "predictors"),
+              "gradient_boosting": ("prior", "trees")}
     _keys(payload, ("parameters", *fields[kind]))
     model = _new_model(kind, payload["parameters"], runtime)
     model.n_features_in_, model.classes_ = feature_count, np.asarray([0, 1], dtype=np.int64)
@@ -376,6 +455,42 @@ def _decode_model(payload, kind, feature_count, runtime, budget):
         _integer(payload["tree"]["max_depth"], 0, model.max_depth)
         model.n_classes_, model.n_outputs_, model.max_features_ = 2, 1, feature_count
         model.tree_ = _restore_tree(payload["tree"], feature_count, 2, runtime, budget)
+    elif kind == "hist_gradient_boosting":
+        baseline = _decode_array(payload["baseline"], np, budget, shape=(1, 1))
+        preds_raw = payload["predictors"]
+        if type(preds_raw) is not list or len(preds_raw) < 1:
+            _bad()
+        bin_mapper_cls, pred_cls = runtime[17], runtime[18]
+        model.n_trees_per_iteration_ = 1
+        model._loss = runtime[14]()
+        model._baseline_prediction = baseline
+        model.is_categorical_ = np.zeros(feature_count, dtype=bool)
+        model._preprocessor = None
+        model._in_fit = False
+        bm = bin_mapper_cls()
+        bm.n_bins_non_missing_ = np.full(feature_count, 255, dtype=np.uint32)
+        bm.is_categorical_ = np.zeros(feature_count, dtype=bool)
+        bm.bin_thresholds_ = [np.empty(0, dtype=np.float64) for _ in range(feature_count)]
+        model._bin_mapper = bm
+        from sklearn.ensemble._hist_gradient_boosting.common import PREDICTOR_RECORD_DTYPE
+        model._predictors = []
+        for item in preds_raw:
+            _keys(item, ("nodes",))
+            node_cols = item["nodes"]
+            _keys(node_cols, _HGB_NODE_FIELDS)
+            first = _decode_array(node_cols["value"], np, budget)
+            if first.ndim != 1 or len(first) < 1:
+                _bad()
+            n_nodes = len(first)
+            nodes_arr = np.empty(n_nodes, dtype=PREDICTOR_RECORD_DTYPE)
+            nodes_arr["value"] = first
+            for fname in _HGB_NODE_FIELDS:
+                if fname == "value":
+                    continue
+                is_int = fname in ("count", "feature_idx", "missing_go_to_left", "left", "right", "depth", "is_leaf", "bin_threshold", "is_categorical", "bitset_idx")
+                nodes_arr[fname] = _decode_array(node_cols[fname], np, budget, shape=(n_nodes,), integer=is_int)
+            empty_bitsets = np.zeros((0, 8), dtype=np.uint32)
+            model._predictors.append([pred_cls(nodes_arr, empty_bitsets, empty_bitsets)])
     else:
         trees = payload["trees"]
         if type(trees) is not list or len(trees) != model.n_estimators:
@@ -383,7 +498,7 @@ def _decode_model(payload, kind, feature_count, runtime, budget):
         for tree in trees:
             _integer(tree["max_depth"], 0, model.max_depth)
         model.n_classes_, model.n_outputs_ = 2, 1
-        if kind == "random_forest":
+        if kind in ("random_forest", "extra_trees"):
             model.estimators_ = [_tree_estimator(tree, feature_count, 2, runtime, budget) for tree in trees]
             model.estimator_ = runtime[6]()
         else:
@@ -418,7 +533,7 @@ def encode_pipeline(pipeline):
             _bad()
         _params_equal(imputer.get_params(deep=False), imputer_class(strategy="median").get_params(deep=False))
         _params_equal(scaler.get_params(deep=False), scaler_class().get_params(deep=False))
-        classes = runtime[4:9]
+        classes = (runtime[4], runtime[5], runtime[6], runtime[7], runtime[8], runtime[15], runtime[16])
         if type(model) not in classes:
             _bad()
         kind = _KINDS[classes.index(type(model))]
@@ -436,8 +551,16 @@ def encode_pipeline(pipeline):
                          "variance": _encode_array(scaler.var_, np, budget),
                          "scale": _encode_array(scaler.scale_, np, budget),
                          "samples_seen": _encode_array(np.asarray(scaler.n_samples_seen_), np, budget)}
-        result = {"schema_version": _VERSION, "kind": kind, "feature_count": feature_count,
-                  "preprocessing": preprocessing, "model": _encode_model(model, kind, feature_count, runtime, budget)}
+        model_payload = _encode_model(model, kind, feature_count, runtime, budget)
+        needs_v11 = (
+            kind in ("extra_trees", "hist_gradient_boosting")
+            or "C" in model_payload["parameters"]
+            or ("min_samples_leaf" in model_payload["parameters"] and kind == "random_forest")
+            or "subsample" in model_payload["parameters"]
+        )
+        schema_ver = "1.1.0" if needs_v11 else _VERSION
+        result = {"schema_version": schema_ver, "kind": kind, "feature_count": feature_count,
+                  "preprocessing": preprocessing, "model": model_payload}
         # Validate dimensions and semantics as strictly on save as on load.
         _decode_payload(result, runtime)
         return result
@@ -450,7 +573,7 @@ def encode_pipeline(pipeline):
 def _decode_payload(payload, runtime):
     np, pipeline_class, imputer_class, scaler_class = runtime[:4]
     _keys(payload, ("schema_version", "kind", "feature_count", "preprocessing", "model"))
-    if payload["schema_version"] != _VERSION or type(payload["kind"]) is not str or payload["kind"] not in _KINDS:
+    if payload["schema_version"] not in _SUPPORTED_VERSIONS or type(payload["kind"]) is not str or payload["kind"] not in _KINDS:
         _bad()
     count = _integer(payload["feature_count"], 1, _MAX_FEATURES)
     preprocessing = payload["preprocessing"]

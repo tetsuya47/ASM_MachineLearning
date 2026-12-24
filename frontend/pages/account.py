@@ -35,7 +35,7 @@ def login_layout(**_kwargs):
         dcc.Link("Quên mật khẩu?", href="/quen-mat-khau", className="v3-form-link"),
         feedback("login-feedback"), action("Đăng nhập", "login-submit"),
         html.P(["Chưa có tài khoản? ", dcc.Link("Đăng ký", href="/dang-ky")], className="v3-form-bottom"),
-        html.P("Đăng nhập thật · Dữ liệu thị trường có thể vẫn ở chế độ minh họa.", className="v3-field-hint mt-4"),
+        html.P("Đăng nhập thật · Dữ liệu thị trường thực DNSE (Real-time).", className="v3-field-hint mt-4"),
     ], "login")
 
 
@@ -99,7 +99,7 @@ def _profile(_refresh, path):
     watched, history = service.watchlist(token), service.history(token, limit=50)
     rows = [[r.get("ticker", "—"), format_date_vi(r.get("input_session")), r.get("model_name", "—"),
              "Tăng" if r.get("predicted_label") == 1 else "Giảm/đứng giá", format_prob_vi(r.get("probability_up")),
-             "Minh họa" if r.get("is_mock") else "API"] for r in history["items"]]
+             "Minh họa" if r.get("is_mock") else "DNSE"] for r in history["items"]]
     return html.Div([
         html.Div([heading("KHÔNG GIAN CÁ NHÂN", f"Xin chào, {user['display_name']}", "Danh sách và dự báo được lưu riêng theo tài khoản."),
                   html.Button("Đăng xuất", type="button", className="v3-button secondary", **{"data-account-logout": "true"})], className="v3-profile-heading"),
@@ -130,7 +130,7 @@ def _profile(_refresh, path):
             html.Section([html.Div([html.H2("Lịch sử dự báo của bạn"), html.Span(f"{history['total']} lần tạo", className="asm-status-pill")], className="asm-panel-head"),
                 html.P("50 kết quả gần nhất. Kết quả từ dữ liệu minh họa được gắn nhãn riêng.", className="asm-meta-label"),
                 table(["Mã", "Phiên cơ sở", "Mô hình", "Xu hướng", "P(Tăng)", "Nguồn"], rows, label="Lịch sử dự báo cá nhân") if rows else empty_state("Chưa có dự báo", "Dự báo tạo sau khi đăng nhập sẽ được lưu ở đây.", "chart"),
-                dcc.Link("Đến trang phân tích →", href="/", className="v3-back-link"),
+                dcc.Link("Đến trang phân tích →", href="/phan-tich", className="v3-back-link"),
             ], className="asm-panel"),
         ], className="v3-profile-data"),
     ])

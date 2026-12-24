@@ -62,6 +62,43 @@ def test_dnse_hpg_daily_smoke():
     assert all(record.provenance.provider_id == "dnse" for record in batch.records)
 
 
+def test_dnse_ingestion_pipeline_live_integration(tmp_path):
+    """Opt-in integration test verifying end-to-end DNSE ingestion and idempotency."""
+    credentials = _live_smoke_credentials()
+    start_date, end_date = _live_smoke_dates()
+
+    from asm_ml.data.ingestion import (
+        DNSEIngestionConfig,
+        DNSEIngestionPipeline,
+        DNSEMarketStore,
+        TrackedDNSEHttpClient,
+    )
+
+    store = DNSEMarketStore(tmp_path / "dnse_live_integration")
+    client = TrackedDNSEHttpClient(credentials=credentials, local_minimum_interval_seconds=0.5)
+    pipeline = DNSEIngestionPipeline(store=store, client=client)
+
+    config = DNSEIngestionConfig(
+        symbols=("HPG",),
+        mode="full",
+        start_date=start_date,
+        end_date=end_date,
+    )
+    first_report = pipeline.run(config)
+    assert first_report.source == "dnse"
+    assert first_report.failed_symbols == ()
+    assert first_report.requests_succeeded >= 1
+    assert first_report.requests_failed == 0
+    assert first_report.total_invalid_records == 0
+    assert first_report.total_stored_records == first_report.total_inserted_records
+
+    # Second run must be idempotent with zero duplicate storage
+    second_report = pipeline.run(config)
+    assert second_report.total_inserted_records == 0
+    assert second_report.total_stored_records == first_report.total_stored_records
+    assert second_report.total_duplicate_records == first_report.total_fetched_records
+
+
 class TestDNSELiveGateOffline:
     """Exercise preflight helpers only; never invoke the live smoke test."""
 

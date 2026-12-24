@@ -26,6 +26,8 @@ REQUIRED_FIELDS = ("symbol", "interval", "event_time", "end_time", "timezone", "
                    "closed", "open", "high", "low", "close", "volume")
 _NUMBERS = ("open", "high", "low", "close", "volume")
 _UNKNOWN = {"unknown", "unverified", "pending", "none", "null", "missing", "not_supplied"}
+_UTC_ZONE = ZoneInfo("UTC")
+_MARKET_ZONE = ZoneInfo("Asia/Ho_Chi_Minh")
 
 
 def _timestamp(value, name):
@@ -120,7 +122,8 @@ def normalize_record(record, *, session, request):
     if type(fields["timezone"]) is not str or fields["timezone"] != provenance.source_timezone:
         _fail("INTRADAY_TIMEZONE_CONFLICT", "The raw timezone must preserve the declared original source timezone.", "timezone")
     try:
-        source_zone, market_zone = ZoneInfo(provenance.source_timezone), ZoneInfo("Asia/Ho_Chi_Minh")
+        source_zone = _UTC_ZONE if provenance.source_timezone == "UTC" else ZoneInfo(provenance.source_timezone)
+        market_zone = _MARKET_ZONE
     except (ZoneInfoNotFoundError, ValueError, TypeError):
         _fail("INVALID_INTRADAY_TIMEZONE", "The declared source timezone must be an available explicit IANA timezone.", "timezone")
     original_start = _original_timestamp(fields["event_time"], "event_time")

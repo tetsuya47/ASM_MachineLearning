@@ -6,9 +6,12 @@ from uuid import uuid4
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.wsgi import WSGIMiddleware
 from starlette.responses import JSONResponse
 from .api import router
+from .capital_api import capital_router
+from .market_api import market_router
 from .service import AccountError, AccountService
 from .settings import AuthSettings
 
@@ -67,10 +70,20 @@ def create_app(settings=None, *, dashboard=True, accounts=None):
         response.headers["Referrer-Policy"] = "same-origin"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-Request-ID"] = request.state.request_id
-        response.headers["Cache-Control"] = "no-store"
+        req_path = request.url.path
+        if req_path.startswith("/_dash-component-suites/"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif req_path.startswith("/assets/"):
+            response.headers["Cache-Control"] = "public, max-age=86400"
+        else:
+            response.headers["Cache-Control"] = "no-store"
         return response
 
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
+
     app.include_router(router)
+    app.include_router(market_router)
+    app.include_router(capital_router)
 
     # Unknown API routes must never fall through to the dashboard's HTML route.
     @app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], include_in_schema=False)

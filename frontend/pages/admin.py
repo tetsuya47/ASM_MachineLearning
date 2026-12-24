@@ -82,8 +82,8 @@ def _overview():
             html.H2("Trạng thái triển khai"),
             html.Div([html.Div([html.Strong("Tài khoản & phân quyền"),html.Small("Phiên do máy chủ quản lý, quyền được kiểm tra lại khi truy cập")]),html.Span("Đã kết nối",className="v3-status")],className="v3-connection-row"),
             html.Div([html.Div([html.Strong("Danh sách theo dõi & lịch sử cá nhân"),html.Small("Lưu riêng theo tài khoản trong cơ sở dữ liệu")]),html.Span("Đã kết nối",className="v3-status")],className="v3-connection-row"),
-            html.Div([html.Div([html.Strong("Nguồn giá & dự báo ML"),html.Small("Giữ nguyên service thị trường; xem nhãn nguồn của từng kết quả")]),html.Span("Xem dữ liệu & mô hình",className="v3-status warning")],className="v3-connection-row"),
-            html.P("Thống kê tài khoản là dữ liệu thật của ứng dụng local. Giá và dự báo vẫn có thể là dữ liệu minh họa.",className="asm-inline-note mt-3 mb-0"),
+            html.Div([html.Div([html.Strong("Nguồn giá thực DNSE & dự báo ML"),html.Small("Giá thị trường dùng dữ liệu thực DNSE OpenAPI; dự báo ML chỉ mở khi có artifact phê duyệt")]),html.Span("DNSE Real-time",className="v3-status")],className="v3-connection-row"),
+            html.P("Thống kê tài khoản là dữ liệu local. Giá cổ phiếu và chỉ số sử dụng dữ liệu thực từ DNSE OpenAPI.",className="asm-inline-note mt-3 mb-0"),
         ],className="asm-panel"),
     ])
 
@@ -123,16 +123,18 @@ def _models():
     available = {r.get("ticker") for r in stocks.get("items", [])}
     missing = sorted(expected - available)
     is_mock = config.use_mock or stocks.get("is_mock")
+    source_badge = "Dữ liệu minh họa" if is_mock else ("DNSE Real-time" if config.data_source == "dnse" else "Dữ liệu API")
     return html.Div([
         html.Section([
-            html.Div([html.H2("Tình trạng dữ liệu thị trường"), html.Span("Dữ liệu minh họa" if is_mock else "Dữ liệu API", className="asm-status-pill")], className="asm-panel-head"),
+            html.Div([html.H2("Tình trạng dữ liệu thị trường"), html.Span(source_badge, className="asm-status-pill")], className="asm-panel-head"),
             html.Div([
                 html.Div([html.Span("Phiên dữ liệu gần nhất"), html.Strong(format_date_vi(stocks.get("session_date")))]),
                 html.Div([html.Span("Số mã có trong phản hồi"), html.Strong(f"{len(available & expected)} / {len(expected)}")]),
                 html.Div([html.Span("Mã thiếu trong phản hồi"), html.Strong(", ".join(missing) or "Không có")]),
+                html.Div([html.Span("Luồng real-time DNSE"), html.Strong(stocks.get("realtime_status") or "—")]),
             ], className="v3-data-facts"),
             html.P("Phạm vi phản hồi minh họa; chưa kiểm định độ mới hoặc chất lượng dữ liệu thật." if is_mock else
-                   "Chỉ đối chiếu danh mục với phản hồi hiện tại; chưa kiểm định chất lượng hoặc độ mới dữ liệu.", className="asm-inline-note mt-3 mb-0"),
+                   f"Nguồn: {stocks.get('data_source', 'DNSE OpenAPI')} · {stocks.get('market_session_label', '')}. {stocks.get('stale_reason') or ''}", className="asm-inline-note mt-3 mb-0"),
         ], className="asm-panel mb-4"),
         html.Section([
             html.Div([html.H2("Danh mục mô hình"), html.Span("Chỉ xem", className="asm-status-pill")], className="asm-panel-head"),

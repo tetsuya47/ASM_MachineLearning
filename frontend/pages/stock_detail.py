@@ -17,7 +17,7 @@ from frontend.utils.formatters import (
     dataframe_to_csv_bytes, format_change, format_date_vi, format_vnd, format_volume,
     trend_label_and_color,
 )
-dash.register_page(__name__, path="/", name="Phân tích cổ phiếu")
+dash.register_page(__name__, path="/phan-tich", name="Phân tích cổ phiếu")
 _TICKER_OPTIONS = [{"label": f"{m['ticker']} · {m['name']}", "value": m["ticker"]} for m in TARGET_TICKERS]
 _SECTOR_DESC: dict[str, str] = {
     "VIC": "Tập đoàn Vingroup — doanh nghiệp đa ngành trong lĩnh vực bất động sản, công nghiệp và dịch vụ.",
@@ -33,10 +33,13 @@ _SECTOR_DESC: dict[str, str] = {
 }
 
 
+_RANGE_SESSION_COUNTS: dict[str, int] = {"1D": 1, "5D": 5, "1M": 22, "3M": 66, "6M": 132, "1Y": 252}
+
+
 def _filter_history(df, range_code):
-    if df.empty or range_code == "ALL":
+    if df.empty or range_code in {"ALL", "5Y"}:
         return df
-    return df.tail({"1M": 22, "3M": 66, "6M": 132, "1Y": 252}.get(range_code, 66)).reset_index(drop=True)
+    return df.tail(_RANGE_SESSION_COUNTS.get(range_code, 66)).reset_index(drop=True)
 
 
 def _quote_metric(label, value):
@@ -46,7 +49,7 @@ def _quote_metric(label, value):
 def _quote_header(code, detail, latest, is_watched):
     change = float(latest["change"])
     _, color = trend_label_and_color(change)
-    source_label = "Dữ liệu minh họa" if detail.get("is_mock") else "Dữ liệu phiên giao dịch"
+    source_label = "Dữ liệu minh họa" if detail.get("is_mock") else "Dữ liệu thực DNSE (Real-time)"
     return html.Section([
         html.Div([
             html.Div([
@@ -69,7 +72,17 @@ def _quote_header(code, detail, latest, is_watched):
             ], className="quote-price-block"),
             html.Div([
                 html.Span([html.Span(className="tiny-dot"), source_label], className="v2-data-note"),
-                html.Span(f"Phiên {format_date_vi(detail.get('session_date'))} · Theo ngày", className="quote-session"),
+                html.Span(
+                    detail.get("updated_at")
+                    if (not detail.get("is_mock") and detail.get("updated_at"))
+                    else f"Phiên {format_date_vi(detail.get('session_date'))} · Theo ngày",
+                    className="quote-session",
+                ),
+                html.Span(
+                    f"⚠ {detail.get('stale_reason')}",
+                    className="quote-session",
+                    style={"color": "var(--asm-down)"} if detail.get("is_stale") else {},
+                ) if (not detail.get("is_mock") and detail.get("is_stale") and detail.get("stale_reason")) else None,
             ], className="v2-quote-source"),
         ], className="v2-quote-body"),
         html.Div([
@@ -83,29 +96,69 @@ def _quote_header(code, detail, latest, is_watched):
     ], className="asm-stock-header v2-stock-header")
 
 
-def _render_overview_tab_content(df, code, chart_type, range_code, theme, watchlist, stock_map):
-    filtered = _filter_history(df, range_code)
+def _render_overview_tab_content(df, code, chart_type, range_code, theme, watchlist, stock_map, intraday_bars=None):
+    is_intraday = (range_code == "1D") and bool(intraday_bars)
+    if is_intraday:
+        filtered = pd.DataFrame(intraday_bars)
+        fig = build_stock_analysis_chart(filtered, code, chart_type=chart_type, theme=theme, intraday=True)
+    else:
+        filtered = _filter_history(df, range_code)
+        visible_sessions = None if range_code in {"ALL", "5Y"} else _RANGE_SESSION_COUNTS.get(range_code, 66)
+        fig = build_stock_analysis_chart(df, code, chart_type=chart_type, theme=theme, intraday=False, visible_sessions=visible_sessions)
     latest = df.iloc[-1]
-    fig = build_stock_analysis_chart(filtered, code, chart_type=chart_type, theme=theme)
-    period_pct = (float(filtered.iloc[-1]["close"]) / float(filtered.iloc[0]["close"]) - 1) * 100 if len(filtered) > 1 and float(filtered.iloc[0]["close"]) else None
+    if is_intraday and len(filtered) > 0:
+        prev_close = float(df.iloc[-2]["close"]) if len(df) >= 2 else float(filtered.iloc[0]["open"])
+        period_pct = (float(filtered.iloc[-1]["close"]) / prev_close - 1) * 100 if prev_close else None
+        period_note = f"trong {len(filtered)} nến 1 phút (phiên gần nhất)"
+    else:
+        period_pct = (float(filtered.iloc[-1]["close"]) / float(filtered.iloc[0]["close"]) - 1) * 100 if len(filtered) > 1 and float(filtered.iloc[0]["close"]) else None
+        period_note = f"trong {len(filtered)} phiên đang xem"
     period_label = "—" if period_pct is None else f"{period_pct:+.2f}%".replace(".", ",")
     period_cls = "positive" if (period_pct or 0) >= 0 else "negative"
+    active_range = "5Y" if range_code == "ALL" else range_code
     chart = html.Section([
         html.Div([
             html.Div([html.H2("Biểu đồ giá", className="asm-section-title"), html.P("Diễn biến giá và khối lượng giao dịch", className="asm-meta-label mb-0")]),
-            html.Div([html.Span(period_label, className=f"chart-period-value {period_cls}"), html.Span(f"trong {len(filtered)} phiên đang xem", className="asm-meta-label")], className="chart-period"),
+            html.Div([html.Span(period_label, className=f"chart-period-value {period_cls}"), html.Span(period_note, className="asm-meta-label")], className="chart-period"),
         ], className="asm-panel-head chart-heading"),
         html.Div([
             dbc.RadioItems(id="sa-chart-type", className="btn-group asm-segmented", inputClassName="btn-check", labelClassName="btn btn-outline-info btn-sm", labelCheckedClassName="active", options=[{"label": "Nến", "value": "candlestick"}, {"label": "Đường", "value": "line"}], value=chart_type),
-            dbc.RadioItems(id="sa-range-filter", className="btn-group asm-segmented asm-range-selector", inputClassName="btn-check", labelClassName="btn btn-outline-info btn-sm", labelCheckedClassName="active", options=[{"label": "1M", "value": "1M"}, {"label": "3M", "value": "3M"}, {"label": "6M", "value": "6M"}, {"label": "1Y", "value": "1Y"}, {"label": "Tất cả", "value": "ALL"}], value=range_code),
+            dbc.RadioItems(
+                id="sa-range-filter",
+                className="btn-group asm-segmented asm-range-selector",
+                inputClassName="btn-check",
+                labelClassName="btn btn-outline-info btn-sm",
+                labelCheckedClassName="active",
+                options=[
+                    {"label": "1D", "value": "1D"},
+                    {"label": "5D", "value": "5D"},
+                    {"label": "1M", "value": "1M"},
+                    {"label": "3M", "value": "3M"},
+                    {"label": "6M", "value": "6M"},
+                    {"label": "1Y", "value": "1Y"},
+                    {"label": "5Y", "value": "5Y"},
+                ],
+                value=active_range,
+            ),
         ], className="chart-toolbar"),
         html.Div([
             html.Span(code, className="v2-chart-ticker"),
             *[html.Span([html.Span(label), html.Strong(format_vnd(latest[field]))], className="v2-chart-summary-item")
               for label, field in [("Mở", "open"), ("Cao", "high"), ("Thấp", "low"), ("Đóng", "close")]],
         ], className="v2-chart-summary"),
-        dcc.Graph(id="sa-price-chart", figure=fig, responsive=True, config={"displayModeBar": False, "responsive": True, "scrollZoom": False}, className="asm-stock-chart"),
-        html.Div([html.Span([html.Span(className="legend-line"), "Giá cổ phiếu · VND"]), html.Span("Khối lượng · cổ phiếu"), html.Span("1 nến = 1 phiên giao dịch", className="chart-footnote")], className="chart-legend"),
+        dcc.Graph(
+            id="sa-price-chart",
+            figure=fig,
+            responsive=True,
+            config={
+                "displayModeBar": "hover",
+                "modeBarButtonsToRemove": ["select2d", "lasso2d"],
+                "responsive": True,
+                "scrollZoom": True,
+            },
+            className="asm-stock-chart",
+        ),
+        html.Div([html.Span([html.Span(className="legend-line"), "Giá cổ phiếu · VND"]), html.Span("Khối lượng · cổ phiếu"), html.Span("1 nến = 1 phút (Intraday DNSE)" if is_intraday else "1 nến = 1 phiên giao dịch", className="chart-footnote")], className="chart-legend"),
     ], className="asm-panel asm-chart-panel")
     low, high, close = float(latest["low"]), float(latest["high"]), float(latest["close"])
     recent_count = min(20, len(df))
@@ -132,7 +185,7 @@ def _render_overview_tab_content(df, code, chart_type, range_code, theme, watchl
         html.Div([html.H2("Danh sách theo dõi", className="asm-section-title"), html.Button("Chỉnh sửa", id="sa-wl-edit-btn", className="asm-text-button", title="Chọn các mã cổ phiếu để theo dõi")], className="asm-panel-head"),
         dbc.Collapse(dcc.Dropdown(id="sa-wl-dropdown", options=_TICKER_OPTIONS, value=watchlist, multi=True, placeholder="Chọn mã theo dõi", className="mb-3"), id="sa-wl-collapse", is_open=False),
         html.Div(rows if rows else html.P("Chưa tải được dữ liệu danh sách theo dõi." if watchlist else "Thêm mã để theo dõi tại đây.", className="asm-meta-label")),
-        dcc.Link(["Khám phá danh mục", html.Span("↗")], href="/thi-truong", className="panel-bottom-link"),
+        dcc.Link(["Khám phá danh mục", html.Span("↗")], href="/", className="panel-bottom-link"),
     ], className="asm-panel watchlist-panel")
     intro = html.Section([
         html.Div([html.Div([html.H2("Về doanh nghiệp", className="asm-section-title"), html.P(_SECTOR_DESC.get(code, "Thông tin doanh nghiệp chưa có."), className="intro-description")]), html.Button("Tìm hiểu thêm", id="sa-intro-toggle", className="asm-text-button")], className="company-intro-row"),
@@ -164,7 +217,7 @@ def _render_history_tab_content(df, code, range_code, theme):
     grid = dag.AgGrid(id="sa-history-grid", rowData=filtered.iloc[::-1].to_dict("records"), columnDefs=columns, defaultColDef={"sortable": True, "filter": True, "resizable": True}, dashGridOptions=ag_grid_options(pagination=True, page_size=15), className=ag_grid_theme_class(theme), style={"height": "500px", "width": "100%"})
     return html.Section([
         html.Div([html.Div([html.H2(f"Lịch sử giao dịch · {code}", className="asm-section-title"), html.P(f"{format_date_vi(filtered['trading_date'].iloc[0])} — {format_date_vi(filtered['trading_date'].iloc[-1])} · {len(filtered)} phiên", className="asm-meta-label mb-0")]), html.Button("↓ Tải dữ liệu CSV", id="sa-csv-btn", className="btn btn-primary btn-sm")], className="asm-panel-head"),
-        html.Div([html.Label("Khoảng thời gian", htmlFor="sa-history-range", className="asm-meta-label"), dcc.Dropdown(id="sa-history-range", options=[{"label": label, "value": value} for label, value in [("1 tháng", "1M"), ("3 tháng", "3M"), ("6 tháng", "6M"), ("1 năm", "1Y"), ("Tất cả", "ALL")]], value=range_code, clearable=False)], className="history-range-control"),
+        html.Div([html.Label("Khoảng thời gian", htmlFor="sa-history-range", className="asm-meta-label"), dcc.Dropdown(id="sa-history-range", options=[{"label": label, "value": value} for label, value in [("1 ngày", "1D"), ("5 ngày", "5D"), ("1 tháng", "1M"), ("3 tháng", "3M"), ("6 tháng", "6M"), ("1 năm", "1Y"), ("5 năm (Tất cả)", "5Y")]], value="5Y" if range_code == "ALL" else range_code, clearable=False)], className="history-range-control"),
         html.Div(grid, className="asm-grid-wrap"),
     ], className="asm-panel history-panel")
 
@@ -181,7 +234,8 @@ def layout():
         ]), className="asm-sticky-tabs"),
         html.Div(id="sa-ticker-select-wrap", className="workspace-ticker-select"),
         ], className="asm-workspace-heading v6-analysis-heading"),
-        dcc.Loading(html.Div(id="sa-stock-header"), type="dot", color="#21c6a4"),
+        dcc.Store(id="sa-last-sig-store", storage_type="memory", data=None),
+        dcc.Loading(html.Div(id="sa-stock-header"), type="dot", color="#21c6a4", delay_show=1500),
         html.Div(id="sa-tab-overview-wrap"),
         html.Div(id="sa-tab-history-wrap", style={"display": "none"}),
         html.Div(id="sa-tab-ml-wrap", children=render_prediction_tab_layout(), style={"display": "none"}),
@@ -195,7 +249,7 @@ def layout():
     Input("selected-ticker-store", "data"),
 )
 def _sync_sa_ticker(pathname: str, stored_ticker: str | None):
-    if pathname in {"/", "/stock-detail", "/prediction", "/model-comparison"} and stored_ticker:
+    if pathname in {"/phan-tich", "/stock-detail", "/prediction", "/model-comparison"} and stored_ticker:
         code = stored_ticker if stored_ticker in {m["ticker"] for m in TARGET_TICKERS} else "HPG"
         return dcc.Dropdown(id="sa-ticker-select", options=_TICKER_OPTIONS, value=code, clearable=False)
     return dash.no_update
@@ -271,13 +325,17 @@ def _switch_tab_visibility(active_tab: str | None):
     Output("sa-stock-header", "children"),
     Output("sa-tab-overview-wrap", "children"),
     Output("sa-tab-history-wrap", "children"),
+    Output("sa-last-sig-store", "data"),
     Input("url", "pathname"),
     Input("selected-ticker-store", "data"),
     Input("sa-chart-type-store", "data"),
     Input("sa-range-store", "data"),
     Input("theme-store", "data"),
     Input("watchlist-store", "data"),
+    Input("live-data-tick-store", "data"),
+    Input("realtime-refresh-interval", "n_intervals"),
     Input({"type": "retry-btn", "page": ALL}, "n_clicks"),
+    State("sa-last-sig-store", "data"),
 )
 def _render_stock_analysis_hub(
     pathname: str,
@@ -286,10 +344,13 @@ def _render_stock_analysis_hub(
     range_code: str | None,
     theme: str | None,
     watchlist: list[str] | None,
+    _live_tick: int | None,
+    _n_intervals: int | None,
     _retry: list[int | None],
+    prev_sig=None,
 ):
-    if pathname not in {"/", "/stock-detail", "/prediction", "/model-comparison"}:
-        return dash.no_update, dash.no_update, dash.no_update
+    if pathname not in {"/phan-tich", "/stock-detail", "/prediction", "/model-comparison"}:
+        return dash.no_update, dash.no_update, dash.no_update, dash.no_update
 
     code = stored_ticker if stored_ticker in {item["ticker"] for item in TARGET_TICKERS} else "HPG"
     cur_theme = theme or "light"
@@ -302,7 +363,7 @@ def _render_stock_analysis_hub(
         detail = service.get_stock_detail(code)
     except ServiceError as exc:
         err = api_error_box(str(exc), "stock_analysis")
-        return err, html.Div(), html.Div()
+        return err, html.Div(), html.Div(), None
 
     # The watchlist is optional: retain the quote and chart if only it fails.
     try:
@@ -313,7 +374,26 @@ def _render_stock_analysis_hub(
     history = detail.get("history", [])
     if not history:
         empty = dbc.Alert(f"Thiếu dữ liệu lịch sử OHLCV cho mã {code}.", color="secondary")
-        return empty, html.Div(), html.Div()
+        return empty, html.Div(), html.Div(), None
+
+    intraday_bars = None
+    if cur_range == "1D" and hasattr(service, "get_intraday_series"):
+        try:
+            intraday_bars = service.get_intraday_series(code).get("bars") or None
+        except ServiceError:
+            intraday_bars = None
+
+    last_hist = history[-1]
+    last_bar = intraday_bars[-1] if intraday_bars else None
+    sig = [
+        code, cur_theme, cur_type, cur_range, wl,
+        last_hist.get("trading_date"), last_hist.get("close"), last_hist.get("volume"),
+        len(intraday_bars or []),
+        last_bar.get("trading_date") if last_bar else None,
+        last_bar.get("close") if last_bar else None,
+    ]
+    if dash.ctx.triggered_id in {"live-data-tick-store", "realtime-refresh-interval"} and prev_sig == sig:
+        return dash.no_update, dash.no_update, dash.no_update, dash.no_update
 
     df = pd.DataFrame(history)
     latest = df.iloc[-1]
@@ -322,9 +402,9 @@ def _render_stock_analysis_hub(
     header_block = _quote_header(code, detail, latest, is_watched)
 
     stock_map = {s["ticker"]: s for s in stocks_data.get("items", [])}
-    overview_tab = _render_overview_tab_content(df, code, cur_type, cur_range, cur_theme, wl, stock_map)
+    overview_tab = _render_overview_tab_content(df, code, cur_type, cur_range, cur_theme, wl, stock_map, intraday_bars=intraday_bars)
     history_tab = _render_history_tab_content(df, code, cur_range, cur_theme)
-    return header_block, overview_tab, history_tab
+    return header_block, overview_tab, history_tab, sig
 
 
 @callback(

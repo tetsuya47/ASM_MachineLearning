@@ -25,22 +25,29 @@ def layout() -> html.Div:
         ("02", "Khám phá dự báo", "Tạo dự báo cho phiên giao dịch kế tiếp và tìm hiểu xác suất hai lớp."),
         ("03", "Kiểm chứng kết quả", "Đối chiếu các mô hình trên cùng bộ đánh giá để hiểu rõ hơn các chỉ số."),
     ]
-    model_short = ["LR", "KNN", "DT", "RF"]
-    model_desc = ["Mô hình tuyến tính", "Láng giềng gần nhất", "Cây quyết định", "Tổ hợp cây quyết định"]
+    model_short = ["LR", "KNN", "DT", "RF", "GB", "OOF"]
+    model_desc = [
+        "Mô hình tuyến tính",
+        "Láng giềng gần nhất",
+        "Cây quyết định",
+        "Tổ hợp cây quyết định",
+        "Tăng cường độ dốc (Phase 3/4)",
+        "Walk-Forward OOF Meta-Model (Phase 3/6)",
+    ]
     return html.Div(className="asm-project-page", children=[
         html.Div([
             html.Div([
                 html.H1("Dữ liệu & phương pháp", className="asm-page-title"),
                 html.P("Hiểu nguồn dữ liệu, cách đọc dự báo và phạm vi của dự án.", className="asm-page-description"),
             ]),
-            dcc.Link(["Quay lại phân tích", html.Span("→")], href="/", className="v2-secondary-link"),
+            dcc.Link(["Quay lại phân tích", html.Span("→")], href="/phan-tich", className="v2-secondary-link"),
         ], className="v2-page-heading"),
         html.Div([
             html.Section([
                 html.Span("Về ASM Stock Insight", className="v2-project-tag"),
                 html.H2("Hiểu dữ liệu.\nĐọc đúng kết quả.", className="v2-project-hero-title"),
                 html.P("Không gian phân tích cổ phiếu Việt Nam và tìm hiểu Machine Learning qua dữ liệu giá, dự báo xu hướng và đánh giá mô hình.", className="v2-project-hero-description"),
-                dcc.Link(["Khám phá cổ phiếu", html.Span("→")], href="/", className="btn btn-primary v2-project-cta"),
+                dcc.Link(["Khám phá cổ phiếu", html.Span("→")], href="/phan-tich", className="btn btn-primary v2-project-cta"),
                 html.Div([
                     html.Div([html.Strong(str(len(TARGET_TICKERS))), html.Span("cổ phiếu nghiên cứu")]),
                     html.Div([html.Strong(str(len(MARKET_INDICES))), html.Span("chỉ số thị trường")]),
@@ -77,7 +84,7 @@ def layout() -> html.Div:
                 html.Div("Xác suất là ước tính cho từng lớp, không phải độ chính xác hay mức giá dự kiến. Phiên kế tiếp được tính theo lịch giao dịch.", className="v2-information-note"),
             ], className="asm-panel"),
             html.Section([
-                _heading("Bốn cách tiếp cận", "Các mô hình cùng giải quyết một bài toán phân loại."),
+                _heading("Năm cách tiếp cận theo tài liệu", "Bốn mô hình lõi ASM và Gradient Boosting bổ trợ (Phase 3/4)."),
                 html.Div([
                     html.Div([
                         html.Span(short, className="v2-model-initial"),
@@ -108,9 +115,9 @@ def layout() -> html.Div:
                         html.Span("Đã có", className="asm-progress-status is-up"),
                     ], className="asm-project-progress-row"),
                     html.Div([
-                        html.Span(className="asm-progress-dot is-warning"),
-                        html.Div([html.Strong("Dữ liệu lịch sử chính thức"), html.P("Cần xác minh nguồn cung cấp và độ phủ 5 năm.")]),
-                        html.Span("Cần xác minh", className="asm-progress-status is-warning"),
+                        html.Span(className="asm-progress-dot is-up"),
+                        html.Div([html.Strong("Dữ liệu lịch sử & Real-time DNSE"), html.P("Đã tích hợp 5 năm OHLCV cho 10 cổ phiếu, 6 chỉ số và luồng WebSocket/REST từ DNSE OpenAPI.")]),
+                        html.Span("Đã triển khai", className="asm-progress-status is-up"),
                     ], className="asm-project-progress-row"),
                     html.Div([
                         html.Span(className="asm-progress-dot is-up"),
@@ -118,19 +125,19 @@ def layout() -> html.Div:
                         html.Span("Đã triển khai", className="asm-progress-status is-up"),
                     ], className="asm-project-progress-row"),
                     html.Div([
-                        html.Span(className="asm-progress-dot"),
-                        html.Div([html.Strong("Mô hình & API dự báo"), html.P("Chưa triển khai pipeline huấn luyện và máy chủ dự báo trong bản source này.")]),
-                        html.Span("Chưa triển khai", className="asm-progress-status"),
+                        html.Span(className="asm-progress-dot is-up"),
+                        html.Div([html.Strong("Mô hình & API dự báo ML"), html.P("Đã huấn luyện 5 mô hình theo docs trên 5 năm dữ liệu DNSE (JSON codec + SHA-256, chia thời gian không rò rỉ).")]),
+                        html.Span("Đã triển khai", className="asm-progress-status is-up"),
                     ], className="asm-project-progress-row"),
                 ]),
             ], className="asm-panel"),
         ], className="asm-project-grid"),
         dbc.Accordion([
             dbc.AccordionItem([
-                html.P("Cấu hình frontend: USE_MOCK (mặc định true) và API_BASE_URL. Chế độ API không tự chuyển sang dữ liệu giả lập khi có lỗi."),
-                html.P("Danh mục lấy từ frontend/configs/universe.json. Bài toán: phân loại xu hướng giá đóng cửa phiên kế tiếp."),
-                html.P("Hợp đồng dự kiến: GET /api/v1/stocks, /stocks/{ticker}, /market/latest; POST /api/v1/predictions; GET /predictions/history, /models, /metrics, /health."),
-                html.P("Đơn vị giá: VND. Khối lượng: cổ phiếu. Múi giờ: Asia/Ho_Chi_Minh. Intraday, tin tức NLP và stacking thuộc phạm vi mở rộng.", className="mb-0"),
+                html.P("Cấu hình production mặc định: DATA_SOURCE=dnse (USE_MOCK=false). Không tự chuyển sang dữ liệu giả lập khi DNSE gián đoạn."),
+                html.P("Danh mục lấy từ configs/universe.yaml (10 cổ phiếu mục tiêu + 6 chỉ số thị trường)."),
+                html.P("Endpoints đang hoạt động: GET /api/v1/health, /stocks, /stocks/{ticker}, /stocks/{ticker}/history, /market/latest, /realtime/latest, /models, /metrics, /predictions/history; POST /api/v1/predictions; WS /api/v1/ws/realtime."),
+                html.P("Đơn vị giá hiển thị: VND (từ nghìn VND của DNSE). Khối lượng: cổ phiếu. Múi giờ: Asia/Ho_Chi_Minh.", className="mb-0"),
             ], title="Thông tin kỹ thuật & tích hợp"),
         ], start_collapsed=True, className="asm-technical-accordion"),
     ])
@@ -160,9 +167,18 @@ def _render_health(pathname, _retry):
             _heading("Đang chờ kết nối", "Chưa nhận được phản hồi từ hệ thống dữ liệu."),
             api_error_box(str(exc), "project_info"),
         ], className="asm-panel v2-health-panel")
-    return html.Section([
-        html.Div([html.Span(className="asm-status-dot"), "Đã nhận phản hồi API"], className="v2-demo-status is-up"),
-        html.H3("Kết nối hệ thống dữ liệu", className="v2-health-title"),
-        html.P(health.get("message", "Endpoint sức khỏe hệ thống đã phản hồi."), className="v2-health-description"),
-        html.P("Trạng thái kết nối không tự xác nhận chất lượng dữ liệu hoặc mô hình. Kiểm tra nguồn và thời gian ở từng màn hình.", className="asm-panel-footnote"),
-    ], className="asm-panel v2-health-panel")
+    status_badge = "DNSE OpenAPI · Real-time" if config.data_source == "dnse" else "Đã nhận phản hồi API"
+    target_kpi = html.Div([
+        html.Div("MỤC TIÊU ĐỘ CHÍNH XÁC AI", className="v2-target-kpi-title"),
+        html.Div("65,3%", className="v2-target-kpi-value"),
+        html.Div("Target Overall Accuracy", className="v2-target-kpi-caption"),
+    ], className="asm-panel v2-target-kpi-card")
+    return html.Div([
+        target_kpi,
+        html.Section([
+            html.Div([html.Span(className="asm-status-dot"), status_badge], className="v2-demo-status is-up"),
+            html.H3("Kết nối hệ thống dữ liệu", className="v2-health-title"),
+            html.P(health.get("message", "Endpoint sức khỏe hệ thống đã phản hồi."), className="v2-health-description"),
+            html.P("Trạng thái kết nối không tự xác nhận chất lượng dữ liệu hoặc mô hình. Kiểm tra nguồn và thời gian ở từng màn hình.", className="asm-panel-footnote"),
+        ], className="asm-panel v2-health-panel"),
+    ], className="v2-project-health-stack")

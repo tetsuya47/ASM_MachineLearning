@@ -302,7 +302,7 @@ class DNSEDailyMarketProvider(MarketDataProvider):
                     provenance=provenance,
                 ))
 
-            if next_cursor == 0:
+            if next_cursor == 0 or (not rows and next_cursor == cursor):
                 return output
             last_timestamp = rows[-1][0] if rows else cursor - 1
             if next_cursor <= cursor or next_cursor <= last_timestamp or next_cursor > end:
